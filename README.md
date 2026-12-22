@@ -40,7 +40,8 @@ Extract, back up, share and install Android apps. Save any installed app as an A
 - Warns before installing over an app signed with a different key or a newer version, and explains when a copy in Secure Folder, Dual Messenger or another user is in the way.
 
 **Uninstall**
-- Uninstall an app from its details, or several at once from the selection toolbar, and save a copy first with one switch. If the installed version is already in History, it says so.
+- Uninstall an app from its details, or several at once from the selection toolbar.
+- A copy is saved to History first, unless that version is already there, so you can reinstall the app later (without its data). Turn this off with Settings → Save before uninstalling.
 - System apps that were updated can go back to their factory version. Apps Android can't remove don't offer it.
 
 **Stay up to date**
@@ -58,7 +59,7 @@ Extract, back up, share and install Android apps. Save any installed app as an A
 - Saves to `Download/APK Extractor` or any folder you choose. When you change the folder in Settings, you can move your existing saved files there too. Moves can be stopped part way, and files that can't move stay where they were.
 - Long-press the app icon for shortcuts: **Install APK** and **Back up apps**.
 
-Small (about 1.7 MB) and quick to open: the app list is cached between launches and the code is precompiled with a Baseline Profile.
+Small (about 1.8 MB) and quick to open: the app list is cached between launches and the code is precompiled with a Baseline Profile.
 
 ## APK or APKS?
 

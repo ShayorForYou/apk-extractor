@@ -824,6 +824,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setAccent(argb: Int?) = settingsRepo.update { it.copy(accent = argb) }
     fun dismissTips() = settingsRepo.update { it.copy(showTips = false) }
     fun setAutoUpdateCheck(enabled: Boolean) = settingsRepo.update { it.copy(autoUpdateCheck = enabled) }
+    fun setSaveBeforeUninstall(enabled: Boolean) = settingsRepo.update { it.copy(saveBeforeUninstall = enabled) }
     fun setPureBlack(enabled: Boolean) = settingsRepo.update { it.copy(pureBlack = enabled) }
     fun setSplitMode(mode: SplitMode) = settingsRepo.update { it.copy(splitMode = mode) }
     fun setNameFormat(format: NameFormat) = settingsRepo.update { it.copy(nameFormat = format) }

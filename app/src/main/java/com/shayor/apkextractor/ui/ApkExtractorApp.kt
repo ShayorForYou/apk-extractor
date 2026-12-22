@@ -501,6 +501,7 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
                 skipped = picked.size - apps.size,
                 saved = remember(uninstalling) { vm.savedVersions(uninstalling) },
                 saveLocation = settings.outputFolderName ?: ApkExporter.DEFAULT_LOCATION,
+                saveFirst = settings.saveBeforeUninstall,
                 onUninstall = { saveFirst ->
                     val pkgs = apps.map { it.packageName }
                     if (saveFirst) whenSavingAllowed { vm.uninstall(pkgs, saveFirst = true) } else vm.uninstall(pkgs, saveFirst = false)

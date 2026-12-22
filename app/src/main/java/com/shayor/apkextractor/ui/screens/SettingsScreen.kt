@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -236,6 +237,14 @@ fun SettingsScreen(
                         else -> "${autoBackupApps.size} apps"
                     },
                     onClick = { picker = "autobackup" },
+                )
+                SettingsDivider(IconRowInset)
+                SettingsToggleRow(
+                    Icons.Rounded.Save,
+                    "Save before uninstalling",
+                    "Keeps a copy in History",
+                    settings.saveBeforeUninstall,
+                    vm::setSaveBeforeUninstall,
                 )
             }
             SettingsFooter(

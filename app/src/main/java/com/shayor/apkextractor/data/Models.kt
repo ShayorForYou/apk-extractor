@@ -82,6 +82,8 @@ data class Settings(
     val accent: Int? = null,
     /** Look for a new version of APK Extractor when it is opened, at most once a day. */
     val autoUpdateCheck: Boolean = true,
+    /** Save a copy of an app before uninstalling it. */
+    val saveBeforeUninstall: Boolean = true,
 )
 
 /**

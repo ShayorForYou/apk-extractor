@@ -18,7 +18,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -77,10 +76,6 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
 
-            // Tell the system the app's own theme, so the next launch's splash matches it
-            // (otherwise it follows the device setting and flashes the wrong colours).
-            LaunchedEffect(settings.themeMode) { applyAppNightMode(settings.themeMode) }
-
             // Status/navigation bar icons follow the app theme, not the system one. Both bars are
             // fully transparent: content scrolls beneath them and the floating glass tab bar.
             DisposableEffect(dark) {
@@ -101,6 +96,14 @@ class MainActivity : ComponentActivity() {
                 ApkExtractorApp(vm)
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Tell the system the app's own theme, so the next launch's splash matches it (otherwise it
+        // follows the device setting and flashes the wrong colours). Only once out of sight: it sets
+        // off a configuration change, which would make the switch to the new theme hitch.
+        applyAppNightMode(SettingsRepository.get(this).settings.value.themeMode)
     }
 
     override fun onNewIntent(intent: Intent) {

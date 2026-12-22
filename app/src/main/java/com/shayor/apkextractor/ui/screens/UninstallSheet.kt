@@ -4,36 +4,36 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.shayor.apkextractor.data.AppInfo
 import com.shayor.apkextractor.ui.components.AppIcon
-import com.shayor.apkextractor.ui.components.IconTile
-import com.shayor.apkextractor.ui.components.InsetGroup
 import com.shayor.apkextractor.ui.components.IosSheet
 import com.shayor.apkextractor.ui.components.PrimaryButton
 import com.shayor.apkextractor.ui.components.SecondaryButton
-import com.shayor.apkextractor.ui.components.SwitchCell
 import com.shayor.apkextractor.ui.components.rememberFileSize
 import com.shayor.apkextractor.ui.components.rememberIosSheetState
 import com.shayor.apkextractor.ui.theme.iosColors
@@ -42,9 +42,11 @@ import kotlinx.coroutines.launch
 /** How many app icons the header shows before it says "+3". */
 private const val MAX_ICONS = 5
 
+private const val STATUS_ICON = "status"
+
 /**
- * Before Android's own uninstall prompt: what goes, and the offer to save a copy first (on unless
- * this version is already saved, as an uninstalled app can't be extracted any more).
+ * Before Android's own uninstall prompt: what goes, and whether a copy is saved first (an uninstalled
+ * app can't be extracted any more). That is chosen in Settings; here it is only said.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,6 +58,8 @@ fun UninstallSheet(
     /** Packages whose installed version is already saved. */
     saved: Set<String>,
     saveLocation: String,
+    /** The setting: save what isn't saved yet. */
+    saveFirst: Boolean,
     onUninstall: (saveFirst: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -71,7 +75,6 @@ fun UninstallSheet(
     }
     val single = apps.singleOrNull()
     val allSaved = apps.all { it.packageName in saved }
-    var saveFirst by rememberSaveable { mutableStateOf(!allSaved) }
     val size = rememberFileSize(apps.sumOf { it.sizeBytes })
     IosSheet(onDismiss, sheetState) {
         Column(
@@ -122,27 +125,34 @@ fun UninstallSheet(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(20.dp))
-            if (allSaved) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = p.green, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (single != null) "This version is already saved in History" else "These versions are already saved in History",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = p.secondaryLabel,
+            val safe = allSaved || saveFirst
+            // The icon is part of the text, so it stays on the first line and both stay centered when it wraps.
+            Text(
+                buildAnnotatedString {
+                    appendInlineContent(STATUS_ICON, " ")
+                    append(
+                        when {
+                            allSaved && single != null -> "This version is already saved in History"
+                            allSaved -> "These versions are already saved in History"
+                            saveFirst -> "A copy is saved to $saveLocation first"
+                            else -> "No copy is saved first.\nYou can change that in Settings."
+                        },
                     )
-                }
-            } else {
-                InsetGroup {
-                    SwitchCell(
-                        "Save a copy first",
-                        saveFirst,
-                        { saveFirst = it },
-                        icon = { IconTile(Icons.Rounded.Save, p.green) },
-                        subtitle = "To $saveLocation, without the app's data",
-                    )
-                }
-            }
+                },
+                inlineContent = mapOf(
+                    STATUS_ICON to InlineTextContent(Placeholder(24.sp, 18.sp, PlaceholderVerticalAlign.TextCenter)) {
+                        Icon(
+                            if (safe) Icons.Rounded.CheckCircle else Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = if (safe) p.green else p.orange,
+                            modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                        )
+                    },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = p.secondaryLabel,
+                textAlign = TextAlign.Center,
+            )
             Spacer(Modifier.height(22.dp))
             Row {
                 SecondaryButton("Cancel", onClick = { close {} }, modifier = Modifier.weight(1f))
