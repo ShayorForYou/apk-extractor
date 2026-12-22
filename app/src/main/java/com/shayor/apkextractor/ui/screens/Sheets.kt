@@ -1,5 +1,6 @@
 package com.shayor.apkextractor.ui.screens
 
+import androidx.compose.material.icons.rounded.Delete
 import com.shayor.apkextractor.ui.components.ToastCenter
 import com.shayor.apkextractor.ui.components.ToastTone
 import androidx.compose.foundation.border
@@ -175,6 +176,7 @@ fun AppDetailsSheet(
     /** On/off, with the Save As choice to back a split app up in (null for other apps). */
     onAutoBackupChange: (Boolean, SplitMode?) -> Unit,
     onBackupFormatChange: (SplitMode) -> Unit,
+    onUninstall: () -> Unit,
 ) {
     val context = LocalContext.current
     val p = iosColors
@@ -257,6 +259,10 @@ fun AppDetailsSheet(
                     modifier = Modifier.weight(1f),
                 )
                 QuickAction("Store", Icons.Rounded.Shop, onClick = { openStore(context, app.packageName) }, modifier = Modifier.weight(1f))
+                // Not for apps built into the system: Android can't remove those.
+                if (app.canUninstall) {
+                    QuickAction("Uninstall", Icons.Rounded.Delete, onClick = onUninstall, tint = p.red, modifier = Modifier.weight(1f))
+                }
             }
 
             if (app.isSplit) {
@@ -330,8 +336,8 @@ private fun QuickAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    tint: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
     val source = remember { MutableInteractionSource() }
     Column(
         modifier
@@ -344,9 +350,9 @@ private fun QuickAction(
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
         Spacer(Modifier.height(3.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = accent, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
     }
 }
 

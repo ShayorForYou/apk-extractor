@@ -111,6 +111,8 @@ fun SearchDock(
     // before the keyboard lifts the field.
     LaunchedEffect(open) {
         if (open) {
+            // Back from a selection, with a search already typed: the results matter, not the keyboard.
+            if (query.isNotEmpty()) return@LaunchedEffect
             snapshotFlow { reveal.value }.first { it > 0.75f }
             runCatching { focus.requestFocus() }
         } else {
@@ -190,7 +192,7 @@ fun SearchDock(
         ) {
             Row {
                 Spacer(Modifier.width(DockGap))
-                SearchButton(open, { reveal.value }, onClick = { if (open) onCancel() else onOpen() }, tint = p.label, accent = accent)
+                SearchButton(open, placeholder, { reveal.value }, onClick = { if (open) onCancel() else onOpen() }, tint = p.label, accent = accent)
             }
         }
     }
@@ -209,7 +211,7 @@ private fun Density.waveRadius(size: Size, t: Float): Float {
 
 /** The round glass button: a magnifier that turns into a cancel cross as search opens. */
 @Composable
-private fun SearchButton(open: Boolean, progress: () -> Float, onClick: () -> Unit, tint: Color, accent: Color) {
+private fun SearchButton(open: Boolean, label: String, progress: () -> Float, onClick: () -> Unit, tint: Color, accent: Color) {
     val source = remember { MutableInteractionSource() }
     Box(
         Modifier
@@ -217,7 +219,7 @@ private fun SearchButton(open: Boolean, progress: () -> Float, onClick: () -> Un
             .pressScale(source, 0.88f)
             .glass(CircleShape)
             .clickable(source, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = if (open) "Cancel search" else "Search apps" },
+            .semantics { contentDescription = if (open) "Cancel search" else label },
         contentAlignment = Alignment.Center,
     ) {
         Icon(

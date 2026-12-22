@@ -37,6 +37,7 @@ class SettingsRepository private constructor(context: Context) {
         sortAscending = prefs.getBoolean(K_ASC, true),
         showTips = prefs.getBoolean(K_TIPS, true),
         accent = if (prefs.contains(K_ACCENT)) prefs.getInt(K_ACCENT, 0) else null,
+        autoUpdateCheck = prefs.getBoolean(K_AUTO_UPDATE, true),
     )
 
     private fun write(s: Settings) = prefs.edit {
@@ -52,6 +53,7 @@ class SettingsRepository private constructor(context: Context) {
         putString(K_SORT, s.sortBy.name)
         putBoolean(K_ASC, s.sortAscending)
         putBoolean(K_TIPS, s.showTips)
+        putBoolean(K_AUTO_UPDATE, s.autoUpdateCheck)
         if (s.accent != null) putInt(K_ACCENT, s.accent) else remove(K_ACCENT)
     }
 
@@ -73,6 +75,7 @@ class SettingsRepository private constructor(context: Context) {
         private const val K_ASC = "sort_asc"
         private const val K_TIPS = "show_tips"
         private const val K_ACCENT = "accent"
+        private const val K_AUTO_UPDATE = "auto_update_check"
 
         @Volatile
         private var instance: SettingsRepository? = null

@@ -157,6 +157,11 @@ class ApkInstaller(private val context: Context) {
         }
     }
 
+    /** Reads an APK that is already a file of ours (a downloaded update), leaving it where it is. */
+    suspend fun readFile(file: File, iconPx: Int): PackageToInstall = withContext(Dispatchers.IO) {
+        guarded(NOT_AN_APK) { describeLocal(listOf(file), iconPx) }
+    }
+
     /** Reads several APKs shared together (a base APK and its splits) as one app. */
     suspend fun readMany(uris: List<Uri>, iconPx: Int): PackageToInstall = withContext(Dispatchers.IO) {
         clear()
@@ -398,9 +403,14 @@ class ApkInstaller(private val context: Context) {
 
     /**
      * Streams every file into a new session and commits it. Progress is reported as a fraction of
-     * the bytes written; the outcome arrives later through [results].
+     * the bytes written; the outcome arrives later through [results]. [onSession] gets the session's id
+     * before it is committed, so a result can't arrive before the caller knows which session is its own.
      */
-    suspend fun install(pkg: PackageToInstall, onProgress: (Float) -> Unit): Int = withContext(Dispatchers.IO) {
+    suspend fun install(
+        pkg: PackageToInstall,
+        onSession: (Int) -> Unit,
+        onProgress: (Float) -> Unit,
+    ): Unit = withContext(Dispatchers.IO) {
         var written = 0L
         val report: (Long) -> Unit = { n ->
             written += n
@@ -430,6 +440,7 @@ class ApkInstaller(private val context: Context) {
         } catch (e: IOException) {
             throw ExportException(CANT_INSTALL, e)
         }
+        onSession(sessionId)
         var committed = false
         // Bundles: each is opened once for all its APKs.
         val zips = HashMap<Uri, ChannelZip>()
@@ -470,7 +481,6 @@ class ApkInstaller(private val context: Context) {
             zips.values.forEach { runCatching { it.close() } }
             if (!committed) runCatching { installer.abandonSession(sessionId) }
         }
-        sessionId
     }
 
     /** The bytes of one APK, straight from where it is. */

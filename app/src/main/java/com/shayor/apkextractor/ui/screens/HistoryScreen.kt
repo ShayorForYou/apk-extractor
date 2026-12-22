@@ -1,11 +1,7 @@
 package com.shayor.apkextractor.ui.screens
 
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
@@ -88,6 +84,7 @@ import com.shayor.apkextractor.ui.components.packageFormat
 import com.shayor.apkextractor.ui.components.pressScale
 import com.shayor.apkextractor.ui.components.relativeTime
 import com.shayor.apkextractor.ui.components.rememberFileSize
+import com.shayor.apkextractor.ui.components.rememberKeyboardPadding
 import com.shayor.apkextractor.ui.components.scrolledUnderBar
 import com.shayor.apkextractor.ui.components.topBarHeight
 import kotlinx.coroutines.launch
@@ -178,21 +175,17 @@ fun HistoryScreen(
     }
 
     // The list ends above the keyboard while the search field is up.
-    val density = LocalDensity.current
-    val keyboardLift = with(density) {
-        (WindowInsets.ime.getBottom(this) - WindowInsets.navigationBars.getBottom(this)).coerceAtLeast(0).toDp()
-    }
+    val listPadding = rememberKeyboardPadding(
+        top = topBarHeight() + 4.dp,
+        bottom = contentPadding.calculateBottomPadding(),
+        horizontal = 16.dp,
+    )
     val titleHighlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = topBarHeight() + 4.dp,
-                bottom = contentPadding.calculateBottomPadding() + keyboardLift,
-            ),
+            contentPadding = listPadding,
             modifier = Modifier
                 .fillMaxSize()
                 .glassSource(),

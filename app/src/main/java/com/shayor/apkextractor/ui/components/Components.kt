@@ -55,17 +55,14 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -102,7 +99,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -230,27 +226,36 @@ fun AppIcon(
 ) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val bitmap by produceState(AppIcons.cached(iconKey, px), iconKey, px) {
-        if (value == null) value = AppIcons.load(context, packageName, iconKey, px, backupUri)
+    // Keyed, so an app that updates while its row is on screen gets its new icon.
+    var bitmap by remember(iconKey, px) { mutableStateOf(AppIcons.cached(iconKey, px)) }
+    // Icons already in memory (the usual case while scrolling) need no coroutine at all.
+    if (bitmap == null) {
+        LaunchedEffect(iconKey, px) { bitmap = AppIcons.load(context, packageName, iconKey, px, backupUri) }
     }
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        val b = bitmap
-        if (b != null) {
-            Image(
-                bitmap = b,
-                contentDescription = null,
-                filterQuality = FilterQuality.Medium,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Box(
-                Modifier
-                    .fillMaxSize(0.9f)
-                    .clip(RoundedCornerShape(percent = 26))
-                    .background(iosColors.tertiaryFill),
-            )
-        }
-    }
+    val placeholder = iosColors.tertiaryFill
+    // One node, drawn 1:1. The bitmap is read while drawing, so an icon arriving only redraws it.
+    Spacer(
+        modifier
+            .size(size)
+            .drawBehind {
+                val b = bitmap
+                if (b != null) {
+                    drawImage(
+                        b,
+                        dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()),
+                        filterQuality = FilterQuality.Low,
+                    )
+                } else {
+                    val side = this.size.minDimension * 0.9f
+                    drawRoundRect(
+                        placeholder,
+                        topLeft = Offset(center.x - side / 2, center.y - side / 2),
+                        size = Size(side, side),
+                        cornerRadius = CornerRadius(side * 0.26f),
+                    )
+                }
+            },
+    )
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -280,16 +285,7 @@ fun Panel(
 // Pressed, they sink a little and dim, then spring back.
 // -------------------------------------------------------------------------------------------------
 
-@Composable
-private fun Modifier.dimWhilePressed(source: MutableInteractionSource): Modifier {
-    val pressed by source.collectIsPressedAsState()
-    val alpha by animateFloatAsState(
-        if (pressed) 0.72f else 1f,
-        if (pressed) tween(60) else tween(260),
-        label = "dim",
-    )
-    return graphicsLayer { this.alpha = alpha }
-}
+private const val PressedDim = 0.72f
 
 /** Main action: a filled accent capsule. */
 @Composable
@@ -309,8 +305,7 @@ fun PrimaryButton(
     Row(
         modifier
             .height(height)
-            .pressScale(source)
-            .dimWhilePressed(source)
+            .pressScale(source, dim = PressedDim)
             .clip(CircleShape)
             .background(fill)
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
@@ -340,8 +335,7 @@ fun SecondaryButton(
     Row(
         modifier
             .height(height)
-            .pressScale(source)
-            .dimWhilePressed(source)
+            .pressScale(source, dim = PressedDim)
             .clip(CircleShape)
             .background(colors.primary.copy(alpha = if (iosColors.dark) 0.16f else 0.10f))
             .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
@@ -365,14 +359,15 @@ fun TonalIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 34.dp,
+    /** The glyph's colour; the accent unless given (e.g. red for a destructive action). */
+    tint: Color = Color.Unspecified,
 ) {
     val colors = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     Box(
         modifier
             .size(size)
-            .pressScale(source, pressed = 0.86f)
-            .dimWhilePressed(source)
+            .pressScale(source, pressed = 0.86f, dim = PressedDim)
             .clip(CircleShape)
             .background(iosColors.tertiaryFill)
             .border(1.dp, iosColors.separator, CircleShape)
@@ -385,7 +380,7 @@ fun TonalIconButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = contentDescription, tint = colors.primary, modifier = Modifier.size(size * 0.52f))
+        Icon(icon, contentDescription = contentDescription, tint = tint.takeOrElse { colors.primary }, modifier = Modifier.size(size * 0.52f))
     }
 }
 
@@ -397,8 +392,7 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     Row(
         modifier
             .height(32.dp)
-            .pressScale(source, pressed = 0.9f)
-            .dimWhilePressed(source)
+            .pressScale(source, pressed = 0.9f, dim = PressedDim)
             .clip(CircleShape)
             .background(colors.primary.copy(alpha = if (iosColors.dark) 0.16f else 0.10f))
             .clickable(source, indication = null, role = Role.Button, onClick = onClick)

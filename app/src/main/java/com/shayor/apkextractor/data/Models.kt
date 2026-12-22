@@ -19,7 +19,12 @@ data class AppInfo(
     val lastUpdateTime: Long,
     val minSdk: Int,
     val targetSdk: Int,
+    /** A preinstalled app that has been updated since: the update can be uninstalled, the app can't. */
+    val isUpdatedSystem: Boolean = false,
 ) {
+    /** False for apps that are part of the system image, which Android can only disable. */
+    val canUninstall: Boolean get() = !isSystem || isUpdatedSystem
+
     val isSplit: Boolean get() = splitSourceDirs.isNotEmpty()
 
     /** Changes whenever the app is updated, so cached icons are refreshed. */
@@ -75,6 +80,8 @@ data class Settings(
     val showTips: Boolean = true,
     /** Custom accent (ARGB); null = the default "Ink" accent. */
     val accent: Int? = null,
+    /** Look for a new version of APK Extractor when it is opened, at most once a day. */
+    val autoUpdateCheck: Boolean = true,
 )
 
 /**

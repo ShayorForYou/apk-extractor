@@ -156,7 +156,7 @@ fun InstallScreen(
     val collapsed by listState.scrolledUnderBar()
     val scope = rememberCoroutineScope()
     // Files that are gone aren't offered here; they're flagged in History.
-    val backups = history.filter { it.id !in missingIds }.take(MAX_BACKUPS)
+    val backups = remember(history, missingIds) { history.filter { it.id !in missingIds }.take(MAX_BACKUPS) }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,

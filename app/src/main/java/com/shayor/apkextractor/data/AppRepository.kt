@@ -19,14 +19,18 @@ class AppRepository(context: Context) {
     private val parallelism = Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
     private val loader = Dispatchers.IO.limitedParallelism(parallelism)
 
-    /** Loads every installed app. Label loading is the slow part, so it is spread over several threads. */
-    suspend fun loadAll(): List<AppInfo> = withContext(Dispatchers.IO) {
+    /**
+     * Loads every installed app. Label loading is the slow part (it opens each app's resources), so it
+     * is spread over several threads, and skipped for apps in [known] that haven't changed since.
+     */
+    suspend fun loadAll(known: List<AppInfo> = emptyList()): List<AppInfo> = withContext(Dispatchers.IO) {
+        val before = known.associateBy { it.packageName }
         val packages = installedPackages()
         if (packages.isEmpty()) return@withContext emptyList()
         val chunkSize = (packages.size / (parallelism * 2)).coerceAtLeast(12)
         coroutineScope {
             packages.chunked(chunkSize)
-                .map { chunk -> async(loader) { chunk.mapNotNull(::toAppInfo) } }
+                .map { chunk -> async(loader) { chunk.mapNotNull { reuse(it, before[it.packageName]) ?: toAppInfo(it) } } }
                 .awaitAll()
                 .flatten()
         }
@@ -58,6 +62,23 @@ class AppRepository(context: Context) {
         }
     }
 
+    /** [known] if it still describes the installed app: same files, installed at the same moment. */
+    private fun reuse(pi: PackageInfo, known: AppInfo?): AppInfo? {
+        val ai = pi.applicationInfo ?: return null
+        return known?.takeIf {
+            it.lastUpdateTime == pi.lastUpdateTime &&
+                it.sourceDir == ai.sourceDir &&
+                it.versionCode == PackageInfoCompat.getLongVersionCode(pi) &&
+                it.isEnabled == ai.enabled &&
+                it.isSystem == ai.isSystemApp &&
+                it.isUpdatedSystem == ai.isUpdatedSystemApp &&
+                it.splitSourceDirs == ai.splitSourceDirs?.filterNotNull().orEmpty()
+        }
+    }
+
+    private val ApplicationInfo.isUpdatedSystemApp get() = flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
+    private val ApplicationInfo.isSystemApp get() = flags and ApplicationInfo.FLAG_SYSTEM != 0 || isUpdatedSystemApp
+
     private fun toAppInfo(pi: PackageInfo): AppInfo? {
         val ai = pi.applicationInfo ?: return null
         val sourceDir = ai.sourceDir ?: return null
@@ -75,7 +96,7 @@ class AppRepository(context: Context) {
             label = label,
             versionName = pi.versionName.orEmpty().trim(),
             versionCode = PackageInfoCompat.getLongVersionCode(pi),
-            isSystem = ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
+            isSystem = ai.isSystemApp,
             isEnabled = ai.enabled,
             sourceDir = sourceDir,
             splitSourceDirs = splits,
@@ -85,6 +106,7 @@ class AppRepository(context: Context) {
             lastUpdateTime = pi.lastUpdateTime,
             minSdk = ai.minSdkVersion,
             targetSdk = ai.targetSdkVersion,
+            isUpdatedSystem = ai.isUpdatedSystemApp,
         )
     }
 

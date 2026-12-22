@@ -1,7 +1,10 @@
 package com.shayor.apkextractor.ui.components
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.LayoutDirection
 import com.shayor.apkextractor.ui.theme.appColors
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -95,6 +98,29 @@ fun tabBarClearance(): Dp = with(LocalDensity.current) {
     WindowInsets.navigationBars.getBottom(this).toDp()
 } + Chrome.TabBarGap + Chrome.TabBarHeight
 
+/**
+ * Content padding for a page whose bottom follows the keyboard: [bottom] is measured from the bottom
+ * of the window, and the keyboard's height (less the navigation bar) is added while it is up. The
+ * insets are read when the padding is used, during layout, so the page never recomposes while the
+ * keyboard slides.
+ */
+@Composable
+fun rememberKeyboardPadding(top: Dp, bottom: Dp, horizontal: Dp = 0.dp): PaddingValues {
+    val ime = WindowInsets.ime
+    val nav = WindowInsets.navigationBars
+    val density = LocalDensity.current
+    return remember(ime, nav, density, top, bottom, horizontal) {
+        object : PaddingValues {
+            override fun calculateLeftPadding(layoutDirection: LayoutDirection) = horizontal
+            override fun calculateRightPadding(layoutDirection: LayoutDirection) = horizontal
+            override fun calculateTopPadding() = top
+            override fun calculateBottomPadding() = bottom + with(density) {
+                (ime.getBottom(this) - nav.getBottom(this)).coerceAtLeast(0).toDp()
+            }
+        }
+    }
+}
+
 /** Height of an expanded [GlassTopBar], status bar included; [extra] is its `bottom` slot. */
 @Composable
 fun topBarHeight(extra: Dp = 0.dp): Dp = with(LocalDensity.current) {
@@ -121,6 +147,9 @@ fun Modifier.glassSource(): Modifier {
             onDrawBehind { drawRect(brush, size = androidx.compose.ui.geometry.Size(size.width, minOf(size.height, radius))) }
         }
 }
+
+/** Glass is blurred at a third of full size: a ninth of the pixels, and under a blur it looks the same. */
+private const val GlassScale = 0.34f
 
 @Composable
 private fun glassStyle(tint: Color): HazeStyle {
@@ -172,7 +201,7 @@ fun Modifier.glass(shape: Shape, tint: Color = iosColors.glassTint, shadow: Bool
         .then(
             if (state != null) {
                 Modifier.hazeEffect(state, style) {
-                    inputScale = HazeInputScale.Fixed(0.4f)
+                    inputScale = HazeInputScale.Fixed(GlassScale)
                     if (key != null) canDrawArea = { it.key == key }
                 }
             } else {
@@ -235,7 +264,7 @@ fun GlassTopBar(
                 if (state != null && frosted) {
                     Modifier.hazeEffect(state, style) {
                         alpha = fraction.value
-                        inputScale = HazeInputScale.Fixed(0.4f)
+                        inputScale = HazeInputScale.Fixed(GlassScale)
                         if (key != null) canDrawArea = { it.key == key }
                     }
                 } else {

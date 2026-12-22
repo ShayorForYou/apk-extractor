@@ -22,6 +22,12 @@ android {
 
         versionName = "2.0.0"
 
+        // Where the app looks for its own updates. To try an update without publishing one, point a debug
+        // build at a local copy of the feed: ./gradlew installDebug -PupdateFeed=http://localhost:8000/latest.json
+        val updateFeed = providers.gradleProperty("updateFeed")
+            .getOrElse("https://api.github.com/repos/ShayorForYou/apk-extractor/releases/latest")
+        buildConfigField("String", "UPDATE_FEED", "\"$updateFeed\"")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

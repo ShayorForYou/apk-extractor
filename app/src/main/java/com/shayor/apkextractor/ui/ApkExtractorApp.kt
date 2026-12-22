@@ -1,10 +1,15 @@
 package com.shayor.apkextractor.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.shayor.apkextractor.ui.components.ProvideToasts
 import com.shayor.apkextractor.ui.components.ToastCenter
 import com.shayor.apkextractor.ui.components.ToastTone
 import com.shayor.apkextractor.ui.components.toast
+import com.shayor.apkextractor.ui.screens.UninstallSheet
+import com.shayor.apkextractor.ui.screens.UpdateSheet
 import com.shayor.apkextractor.ui.theme.JakartaSans
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -52,7 +57,6 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.InstallMobile
-import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
@@ -119,6 +123,7 @@ import com.shayor.apkextractor.ui.screens.TaskProgressHost
 import com.shayor.apkextractor.ui.theme.iosColors
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -175,8 +180,9 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
         query = ""
         historyQuery = ""
     }
-    val history by vm.history.collectAsStateWithLifecycle()
-    val searchAvailable = tab == Tab.APPS || (tab == Tab.HISTORY && history.isNotEmpty())
+    // Only whether there is any: the list itself changing is no business of the whole app.
+    val hasHistory by vm.hasHistory.collectAsStateWithLifecycle()
+    val searchAvailable = tab == Tab.APPS || (tab == Tab.HISTORY && hasHistory)
     // Switching tabs (e.g. from a launcher shortcut) ends the search, so no hidden filter lingers;
     // so does deleting the last saved file while searching History.
     LaunchedEffect(tab) { closeSearch() }
@@ -184,8 +190,7 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
 
     // --- Installing APKs ---------------------------------------------------------------------
     val installVm: InstallViewModel = viewModel()
-    val installState by installVm.state.collectAsStateWithLifecycle()
-    val canInstall by installVm.canInstall.collectAsStateWithLifecycle()
+    val updateVm: UpdateViewModel = viewModel()
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) installVm.open(uri)
     }
@@ -236,6 +241,14 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { installVm.refreshPermission() }
     }
 
+    // Updates of this app: a quiet daily check on opening, and carrying on after a permission was given.
+    LaunchedEffect(updateVm, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            updateVm.onResumed()
+            updateVm.onAppOpened()
+        }
+    }
+
     // Files may have been deleted or moved in a file manager while the app was away.
     LaunchedEffect(vm, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.refreshHistory() }
@@ -244,7 +257,7 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
     // One-shot events are only handled while the UI is visible.
     LaunchedEffect(vm, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            vm.events.collect { event ->
+            merge(vm.events, updateVm.events).collect { event ->
                 when (event) {
                     is UiEvent.Message -> {
                         snackbar.currentSnackbarData?.dismiss()
@@ -301,23 +314,29 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
     }
 
     // Android 9 and older need a runtime permission to write to Downloads.
-    var pendingExtract by remember { mutableStateOf<Pair<List<String>, SplitMode?>?>(null) }
+    var pendingSave by remember { mutableStateOf<(() -> Unit)?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val pending = pendingExtract
-        pendingExtract = null
-        if (granted && pending != null) vm.extract(pending.first, pending.second)
-        else if (!granted) scope.launch { snackbar.toast("Storage permission is needed to save apps", ToastTone.Warning) }
+        val pending = pendingSave
+        pendingSave = null
+        if (granted) pending?.invoke()
+        else scope.launch { snackbar.toast("Storage permission is needed to save apps", ToastTone.Warning) }
     }
-    val extractWith: (Collection<String>, SplitMode?) -> Unit = { pkgs, mode ->
+    val whenSavingAllowed: (() -> Unit) -> Unit = { save ->
         if (vm.needsLegacyStoragePermission()) {
-            pendingExtract = pkgs.toList() to mode
+            pendingSave = save
             permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         } else {
-            vm.extract(pkgs, mode)
+            save()
         }
     }
-    val requestExtract: (Collection<String>) -> Unit = { pkgs -> extractWith(pkgs, null)
+    val extractWith: (Collection<String>, SplitMode?) -> Unit = { pkgs, mode ->
+        val picked = pkgs.toList()
+        whenSavingAllowed { vm.extract(picked, mode) }
     }
+    val requestExtract: (Collection<String>) -> Unit = { pkgs -> extractWith(pkgs, null) }
+
+    // Apps the user is being asked about uninstalling.
+    var uninstalling by rememberSaveable { mutableStateOf(listOf<String>()) }
 
     BackHandler(enabled = tab != Tab.APPS) { goTo(Tab.APPS) }
     // The Apps screen's own handlers (keyboard, then selection) come first, being composed later.
@@ -366,6 +385,7 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
                     )
                     Tab.SETTINGS -> SettingsScreen(
                         vm,
+                        updateVm,
                         snackbar,
                         pagePadding,
                         onOpenApp = { detailsPkg = it },
@@ -406,7 +426,8 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
                         count = selection.size,
                         hasSplit = selection.any { appsByPackage[it]?.isSplit == true },
                         onClear = vm::clearSelection,
-                        onSelectAll = vm::selectAllVisible,
+                        canUninstall = selection.any { appsByPackage[it]?.canUninstall == true },
+                        onUninstall = { uninstalling = selection.toList() },
                         onShare = { mode -> vm.share(selection, mode) },
                         defaultSplitMode = settings.splitMode,
                         onExtract = { mode -> extractWith(selection, mode) },
@@ -421,7 +442,7 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
                         placeholder = if (onHistory) "Search saved files" else "Search apps",
                         onOpen = { searchOpen = true },
                         onCancel = closeSearch,
-                    ) { modifier -> GlassTabBar(tab, onSelect = goTo, modifier = modifier) }
+                    ) { modifier -> GlassTabBar(tab, updateVm, onSelect = goTo, modifier = modifier) }
                 }
             }
         }
@@ -444,6 +465,10 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
                 },
                 onAutoBackupChange = { on, format -> vm.setAutoBackup(pkg, on, format) },
                 onBackupFormatChange = { format -> vm.setAutoBackupFormat(pkg, format) },
+                onUninstall = {
+                    detailsPkg = null
+                    uninstalling = listOf(pkg)
+                },
             )
         } else if (appsByPackage.isNotEmpty()) {
             LaunchedEffect(pkg) { detailsPkg = null } // uninstalled while open
@@ -465,26 +490,61 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
         )
     }
 
-    // Open the sheet once the file has been read, so it slides up a single time with its final
-    // content. Reading only takes the manifest, resources and signature (not the whole file), so
-    // this is usually well under the wait; a slower read shows the sheet with placeholders, which
-    // keep its exact height, so the content fades in without the sheet moving.
-    var showInstallSheet by remember { mutableStateOf(false) }
-    LaunchedEffect(installState is InstallState.Idle, installState is InstallState.Reading) {
-        showInstallSheet = when (installState) {
-            InstallState.Idle -> false
-            InstallState.Reading -> {
-                delay(SLOW_READ_MS)
-                true
-            }
-            else -> true
+    if (uninstalling.isNotEmpty() && appsByPackage.isNotEmpty()) {
+        val picked = uninstalling.mapNotNull { appsByPackage[it] }
+        val apps = picked.filter { it.canUninstall }
+        if (apps.isEmpty()) {
+            LaunchedEffect(Unit) { uninstalling = emptyList() } // gone meanwhile
+        } else {
+            UninstallSheet(
+                apps = apps,
+                skipped = picked.size - apps.size,
+                saved = remember(uninstalling) { vm.savedVersions(uninstalling) },
+                saveLocation = settings.outputFolderName ?: ApkExporter.DEFAULT_LOCATION,
+                onUninstall = { saveFirst ->
+                    val pkgs = apps.map { it.packageName }
+                    if (saveFirst) whenSavingAllowed { vm.uninstall(pkgs, saveFirst = true) } else vm.uninstall(pkgs, saveFirst = false)
+                },
+                onDismiss = { uninstalling = emptyList() },
+            )
         }
     }
-    if (showInstallSheet && installState !is InstallState.Idle) {
-        InstallSheet(installState, canInstall, installVm, onPickFile = pickFile)
-    }
+
+    val installing = InstallHost(installVm, onPickFile = pickFile)
+
+    // An update found on opening waits until nothing else is up.
+    val updateOpen by updateVm.sheetOpen.collectAsStateWithLifecycle()
+    if (updateOpen && !installing && detailsPkg == null && result == null && uninstalling.isEmpty()) UpdateSheet(updateVm)
 
     TaskProgressHost(vm.task, onCancel = vm::cancelTask)
+}
+
+/**
+ * The install sheet while there is a file to install; returns whether there is. The state is collected
+ * here, not at the app root: it ticks with every percent, and would recompose the whole app each time.
+ *
+ * The sheet opens once the file has been read, so it slides up a single time with its final content.
+ * Reading only takes the manifest, resources and signature (not the whole file), so this is usually
+ * well under the wait; a slower read shows the sheet with placeholders, which keep its exact height,
+ * so the content fades in without the sheet moving.
+ */
+@Composable
+private fun InstallHost(installVm: InstallViewModel, onPickFile: () -> Unit): Boolean {
+    val idle by installVm.idle.collectAsStateWithLifecycle()
+    if (!idle) InstallSheetHost(installVm, onPickFile)
+    return !idle
+}
+
+@Composable
+private fun InstallSheetHost(installVm: InstallViewModel, onPickFile: () -> Unit) {
+    val state by installVm.state.collectAsStateWithLifecycle()
+    val canInstall by installVm.canInstall.collectAsStateWithLifecycle()
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(state is InstallState.Reading) {
+        if (state is InstallState.Reading) delay(SLOW_READ_MS)
+        show = true
+    }
+    if (show && state !is InstallState.Idle) InstallSheet(state, canInstall, installVm, onPickFile)
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -500,7 +560,7 @@ private fun closeness(position: Float, index: Int): Float = (1f - abs(position -
  * the layout / draw phases, so the bar never recomposes while animating.
  */
 @Composable
-private fun GlassTabBar(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
+private fun GlassTabBar(current: Tab, updateVm: UpdateViewModel, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
     // The lens glides to the chosen tab on a spring; read only in layout / draw, so it never recomposes.
     val lensPosition = animateFloatAsState(
         current.ordinal.toFloat(),
@@ -509,6 +569,7 @@ private fun GlassTabBar(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifie
     )
     val p = iosColors
     val accent = MaterialTheme.colorScheme.primary
+    val updateWaiting by updateVm.waiting.collectAsStateWithLifecycle()
     // The lens is a soft tint of the accent, as on the app's other controls.
     val lens = accent.copy(alpha = if (p.dark) 0.16f else 0.10f)
     BoxWithConstraints(
@@ -559,6 +620,16 @@ private fun GlassTabBar(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifie
                                 .size(24.dp)
                                 .graphicsLayer { alpha = closeness(lensPosition.value, i) },
                         )
+                        if (t == Tab.SETTINGS && updateWaiting) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 3.dp, y = (-1).dp)
+                                    .size(8.dp)
+                                    .background(p.red, CircleShape)
+                                    .semantics { contentDescription = "Update available" },
+                            )
+                        }
                     }
                     Spacer(Modifier.height(2.dp))
                     Box {
@@ -584,8 +655,9 @@ private val TabLabel = TextStyle(fontFamily = JakartaSans, fontSize = 10.5.sp, l
 private fun SelectionBar(
     count: Int,
     hasSplit: Boolean,
+    canUninstall: Boolean,
     onClear: () -> Unit,
-    onSelectAll: () -> Unit,
+    onUninstall: () -> Unit,
     onShare: (SplitMode?) -> Unit,
     defaultSplitMode: SplitMode,
     onExtract: (SplitMode?) -> Unit,
@@ -616,8 +688,10 @@ private fun SelectionBar(
         ) { n ->
             Text("$n selected", style = MaterialTheme.typography.titleMedium, maxLines = 1)
         }
-        TonalIconButton(Icons.Rounded.SelectAll, "Select all", onClick = onSelectAll, size = 40.dp)
-        Spacer(Modifier.width(8.dp))
+        if (canUninstall) {
+            TonalIconButton(Icons.Rounded.Delete, "Uninstall", onClick = onUninstall, size = 40.dp, tint = iosColors.red)
+            Spacer(Modifier.width(8.dp))
+        }
         ShareButton(hasSplit, onShare = onShare, size = 40.dp)
         Spacer(Modifier.width(8.dp))
         Box {

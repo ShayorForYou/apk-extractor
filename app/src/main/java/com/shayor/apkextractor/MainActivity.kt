@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        useFullRefreshRate()
 
         holdSplashUntilReady()
 
@@ -151,6 +152,24 @@ class MainActivity : ComponentActivity() {
                 }
             },
         )
+    }
+
+    /**
+     * Asks for the display's fastest mode at the current resolution: some phones hold apps at 60 Hz
+     * unless they do. The system still slows down when nothing moves, and in battery saver.
+     */
+    private fun useFullRefreshRate() {
+        @Suppress("DEPRECATION")
+        val display = (if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
+        val current = display.mode
+        val fastest = display.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        if (fastest.refreshRate > 61f) {
+            window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
+        }
+        // Android 15+ may otherwise run small or slow animations below the display's full rate.
+        if (Build.VERSION.SDK_INT >= 35) window.isFrameRatePowerSavingsBalanced = false
     }
 
     /**

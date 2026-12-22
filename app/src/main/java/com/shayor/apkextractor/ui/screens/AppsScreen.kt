@@ -1,13 +1,19 @@
 package com.shayor.apkextractor.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.TextStyle
 import com.shayor.apkextractor.ui.components.SectionLabelStyle
 import com.shayor.apkextractor.ui.components.groupEdge
 import android.text.format.DateUtils
@@ -20,9 +26,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -36,7 +40,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,7 +50,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -168,10 +170,12 @@ import com.shayor.apkextractor.ui.components.groupItemShape
 import com.shayor.apkextractor.ui.components.packageFormat
 import com.shayor.apkextractor.ui.components.pressScale
 import com.shayor.apkextractor.ui.components.rememberFileSize
+import com.shayor.apkextractor.ui.components.rememberKeyboardPadding
 import com.shayor.apkextractor.ui.components.scrolledUnderBar
 import com.shayor.apkextractor.ui.components.tabBarClearance
 import com.shayor.apkextractor.ui.components.topBarHeight
 import com.shayor.apkextractor.ui.components.versionLabel
+import com.shayor.apkextractor.ui.theme.Typography as AppTypography
 import com.shayor.apkextractor.ui.theme.iosColors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -185,7 +189,7 @@ private val FilterRowHeight = 44.dp
 /** Where row text starts, so dividers line up under it (16 + 44dp icon + 14). */
 private val RowTextInset = 74.dp
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun AppsScreen(
     vm: MainViewModel,
@@ -203,7 +207,9 @@ fun AppsScreen(
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val autoBackupApps by vm.autoBackupApps.collectAsStateWithLifecycle()
 
-    val listState = rememberLazyListState()
+    // Rows are composed well before they scroll in, and kept for a while after, so a fling finds them
+    // ready and changing direction rebuilds nothing.
+    val listState = rememberLazyListState(cacheWindow = remember { LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f) })
     val haptics = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val collapsed by listState.scrolledUnderBar()
@@ -230,25 +236,27 @@ fun AppsScreen(
             lastListKey = listKey
             scrollPending = true
             delay(400)
-            if (scrollPending && listState.firstVisibleItemIndex > 0) listState.scrollToItem(0)
+            if (scrollPending) listState.requestScrollToItem(0)
             scrollPending = false
         }
     }
-    LaunchedEffect(state.apps) {
-        if (scrollPending) {
-            if (listState.firstVisibleItemIndex > 0) listState.scrollToItem(0)
-            scrollPending = false
+    // Asked for while the new list is being composed, so it is laid out from the top in the same frame.
+    val shownApps = remember { arrayOf(state.apps) }
+    SideEffect {
+        if (shownApps[0] !== state.apps) {
+            shownApps[0] = state.apps
+            if (scrollPending) {
+                listState.requestScrollToItem(0)
+                scrollPending = false
+            }
         }
     }
 
     // The dock (tab bar or search field) sits at the bottom, above the keyboard while typing.
     val density = LocalDensity.current
-    val tabBar = tabBarClearance()
-    val navBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
-    val keyboardLift = (imeBottom - navBottom).coerceAtLeast(0.dp)
-    val dockTop = tabBar + keyboardLift
+    val dockTop = tabBarClearance()
     val topPad = topBarHeight(FilterRowHeight)
+    val listPadding = rememberKeyboardPadding(top = topPad + 4.dp, bottom = dockTop + 24.dp, horizontal = 16.dp)
 
     // Scroll-to-top: appears only after a deliberate upward scroll (a real distance, not jitter),
     // hides the moment the user scrolls down again, and fades away by itself after a short idle.
@@ -284,7 +292,9 @@ fun AppsScreen(
     val farDown by remember { derivedStateOf { listState.firstVisibleItemIndex > 8 } }
     val showScrollTop = wantsScrollTop && farDown && !inSelection && !imeVisible
 
-    val showTip = settings.showTips && !state.loading && state.apps.isNotEmpty()
+    // There from the first frame, also while loading: a list keeps its place by item, so a card added
+    // above the first row later on would start out scrolled off the top.
+    val showTip = settings.showTips && state.query.isEmpty()
     val refreshState = rememberPullToRefreshState()
 
     Box(Modifier.fillMaxSize()) {
@@ -311,12 +321,7 @@ fun AppsScreen(
             ) {
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = topPad + 4.dp,
-                        bottom = dockTop + 24.dp,
-                    ),
+                    contentPadding = listPadding,
                     modifier = Modifier
                         .fillMaxSize()
                         // Like iOS, the list itself slides down to make room for the spinner.
@@ -424,23 +429,33 @@ fun AppsScreen(
                     }
                 }
             }
+        }
 
-            if (!state.loading) {
-                FastScroller(
-                    listState = listState,
-                    apps = state.apps,
-                    firstAppIndex = if (showTip) 2 else 1, // (tip), count
-                    sortBy = settings.sortBy,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = topPad + 8.dp, bottom = dockTop + 12.dp),
-                )
-            }
+        // Beside the glass source, not in it: its bubble is glass, which must not be its own backdrop.
+        if (!state.loading) {
+            FastScroller(
+                listState = listState,
+                apps = state.apps,
+                firstAppIndex = if (showTip) 2 else 1, // (tip), count
+                sortBy = settings.sortBy,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(rememberKeyboardPadding(top = topPad + 8.dp, bottom = dockTop + 12.dp)),
+            )
         }
 
         GlassTopBar(
             title = "Apps",
             collapsed = collapsed,
+            // As on iOS, Select All moves up here while selecting, leaving the toolbar for actions.
+            actions = if (inSelection) {
+                {
+                    val all = state.apps.isNotEmpty() && state.apps.all { it.packageName in selection }
+                    PillButton(if (all) "Deselect All" else "Select All", onClick = vm::selectAllVisible)
+                }
+            } else {
+                null
+            },
             bottom = {
                 SegmentedControl(
                     options = listOf(AppFilter.USER, AppFilter.SYSTEM, AppFilter.ALL),
@@ -466,7 +481,7 @@ fun AppsScreen(
             exit = fadeOut() + scaleOut(targetScale = 0.8f),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = dockTop + 12.dp),
+                .padding(rememberKeyboardPadding(top = 0.dp, bottom = dockTop + 12.dp)),
         ) {
             ScrollTopButton {
                 wantsScrollTop = false
@@ -806,20 +821,14 @@ private fun AppRow(
             AppIcon(app.packageName, app.iconKey, 44.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                val title = remember(app.label, query, titleHighlight) { highlight(app.label, query, titleHighlight) }
-                Text(
-                    title,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                RowText(app.label, query, titleHighlight, RowTitleStyle, p.label)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // A search that only matches the package name shows that name, so the hit makes sense.
                     val packageHit = query.isNotEmpty() &&
                         !app.label.contains(query, ignoreCase = true) &&
                         app.packageName.contains(query, ignoreCase = true)
                     val subtitle = if (packageHit) {
-                        remember(app.packageName, query, titleHighlight) { highlight(app.packageName, query, titleHighlight) }
+                        app.packageName
                     } else {
                         // Sorted by a date: show that date, so the order explains itself.
                         val detail = when (sortBy) {
@@ -827,15 +836,15 @@ private fun AppRow(
                             SortBy.UPDATED -> "Updated ${rememberRelativeDay(app.lastUpdateTime)}"
                             else -> rememberFileSize(app.sizeBytes)
                         }
-                        AnnotatedString("${versionLabel(app).take(18)}  ·  $detail")
+                        "${versionLabel(app).take(18)}  ·  $detail"
                     }
-                    Text(
+                    RowText(
                         subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = p.secondaryLabel,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        if (packageHit) query else "",
+                        titleHighlight,
+                        MaterialTheme.typography.bodySmall,
+                        p.secondaryLabel,
+                        Modifier.weight(1f, fill = false),
                     )
                     if (autoBackup) {
                         Spacer(Modifier.width(5.dp))
@@ -863,6 +872,19 @@ private fun AppRow(
                 )
             }
         }
+    }
+}
+
+private val RowTitleStyle = AppTypography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+
+/** A line of a row, with [query] marked where it occurs. Without a search it is plain text, the cheapest kind. */
+@Composable
+private fun RowText(text: String, query: String, mark: Color, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+    if (query.isEmpty()) {
+        Text(text, modifier, color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    } else {
+        val marked = remember(text, query, mark) { highlight(text, query, mark) }
+        Text(marked, modifier, color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -927,13 +949,6 @@ private fun FastScroller(
             visible = false
         }
     }
-    val listFraction by remember(listState) {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            val scrollable = info.totalItemsCount - info.visibleItemsInfo.size
-            if (scrollable <= 0) 0f else (listState.firstVisibleItemIndex.toFloat() / scrollable).coerceIn(0f, 1f)
-        }
-    }
     val dateFormat = remember { java.text.SimpleDateFormat("MMM yyyy", java.util.Locale.getDefault()) }
     fun labelAt(fraction: Float): String {
         val app = apps[(fraction * (apps.size - 1)).roundToInt().coerceIn(0, apps.size - 1)]
@@ -945,87 +960,105 @@ private fun FastScroller(
         }
     }
 
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn() + slideInHorizontally { it / 2 },
-        exit = fadeOut() + slideOutHorizontally { it / 2 },
-        modifier = modifier,
-    ) {
-        BoxWithConstraints(Modifier.fillMaxHeight().width(FastScrollBubbleWidth + FastScrollTouchWidth)) {
-            val trackPx = constraints.maxHeight.toFloat()
-            val thumbPx = with(density) { FastScrollThumbHeight.toPx() }
-            val travel = (trackPx - thumbPx).coerceAtLeast(1f)
-            val shown = if (dragging) dragFraction else listFraction
-            val thumbY = (shown * travel).roundToInt()
-            var lastLabel by remember { mutableStateOf("") }
-            val bubbleOffset = with(density) { 28.dp.toPx() }
+    // The thumb is always there but only drawn while it shows, and its position is only read while
+    // drawing: following the list redraws one small node and never recomposes or lays anything out.
+    val shown = animateFloatAsState(if (visible) 1f else 0f, tween(if (visible) 120 else 260), label = "thumb")
+    val thumbPx = with(density) { FastScrollThumbHeight.toPx() }
+    var trackPx by remember { mutableIntStateOf(0) }
+    fun travel() = (trackPx - thumbPx).coerceAtLeast(1f)
+    val currentLabelAt by rememberUpdatedState(::labelAt)
+    var lastLabel by remember { mutableStateOf("") }
 
-            fun jumpTo(y: Float) {
-                dragFraction = ((y - thumbPx / 2) / travel).coerceIn(0f, 1f)
-                val index = firstAppIndex + (dragFraction * (apps.size - 1)).roundToInt()
-                val label = labelAt(dragFraction)
-                if (label != lastLabel) {
-                    lastLabel = label
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                }
-                scope.launch { listState.scrollToItem(index) }
-            }
+    fun jumpTo(y: Float) {
+        dragFraction = ((y - thumbPx / 2) / travel()).coerceIn(0f, 1f)
+        val index = firstAppIndex + (dragFraction * (apps.size - 1)).roundToInt()
+        val label = currentLabelAt(dragFraction)
+        if (label != lastLabel) {
+            lastLabel = label
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
+        // Applied with the next layout; many moves within one frame cost a single jump.
+        listState.requestScrollToItem(index)
+    }
 
-            // Touch strip: only the right-most part, clear of the rows' download buttons.
+    val idleColor = p.label.copy(alpha = 0.35f)
+    Box(modifier.fillMaxHeight().width(FastScrollBubbleWidth + FastScrollTouchWidth)) {
+        // Touch strip: only the right-most part, clear of the rows' download buttons.
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .fillMaxHeight()
+                .width(FastScrollTouchWidth)
+                .onSizeChanged { trackPx = it.height }
+                .then(
+                    if (visible) {
+                        Modifier
+                            .pointerInput(apps, firstAppIndex) {
+                                detectVerticalDragGestures(
+                                    onDragStart = { offset ->
+                                        dragging = true
+                                        jumpTo(offset.y)
+                                    },
+                                    onDragEnd = { dragging = false },
+                                    onDragCancel = { dragging = false },
+                                ) { change, _ ->
+                                    change.consume()
+                                    jumpTo(change.position.y)
+                                }
+                            }
+                            .semantics { contentDescription = "Fast scroll" }
+                    } else {
+                        Modifier
+                    },
+                )
+                .drawBehind {
+                    val alpha = shown.value
+                    if (alpha <= 0f) return@drawBehind
+                    val fraction = if (dragging) dragFraction else listState.scrolledFraction()
+                    val width = (if (dragging) 7.dp else 4.dp).toPx()
+                    drawRoundRect(
+                        if (dragging) colors.primary else idleColor,
+                        topLeft = Offset(size.width - 3.dp.toPx() - width + (1f - alpha) * 12.dp.toPx(), fraction * travel()),
+                        size = Size(width, thumbPx),
+                        cornerRadius = CornerRadius(width / 2),
+                        alpha = alpha,
+                    )
+                },
+        )
+
+        if (dragging) {
+            val lift = with(density) { 28.dp.toPx() }
             Box(
                 Modifier
+                    .offset { IntOffset(0, (dragFraction * travel() + thumbPx / 2 - lift).roundToInt()) }
                     .align(Alignment.TopEnd)
-                    .fillMaxHeight()
-                    .width(FastScrollTouchWidth)
-                    .pointerInput(apps, firstAppIndex) {
-                        detectVerticalDragGestures(
-                            onDragStart = { offset ->
-                                dragging = true
-                                jumpTo(offset.y)
-                            },
-                            onDragEnd = { dragging = false },
-                            onDragCancel = { dragging = false },
-                        ) { change, _ ->
-                            change.consume()
-                            jumpTo(change.position.y)
-                        }
-                    }
-                    .semantics { contentDescription = "Fast scroll" },
+                    .padding(end = FastScrollTouchWidth + 2.dp)
+                    .height(56.dp)
+                    .widthIn(min = 56.dp, max = FastScrollBubbleWidth)
+                    .glass(CircleShape)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    Modifier
-                        .offset { IntOffset(0, thumbY) }
-                        .align(Alignment.TopEnd)
-                        .padding(end = 3.dp)
-                        .width(if (dragging) 7.dp else 4.dp)
-                        .height(FastScrollThumbHeight)
-                        .clip(CircleShape)
-                        .background(if (dragging) colors.primary else p.label.copy(alpha = 0.35f)),
+                Text(
+                    lastLabel,
+                    style = if (sortBy == SortBy.NAME) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.labelLarge,
+                    color = colors.primary,
+                    maxLines = 1,
                 )
-            }
-
-            if (dragging) {
-                Box(
-                    Modifier
-                        .offset { IntOffset(0, (thumbY + thumbPx / 2 - bubbleOffset).roundToInt()) }
-                        .align(Alignment.TopEnd)
-                        .padding(end = FastScrollTouchWidth + 2.dp)
-                        .height(56.dp)
-                        .widthIn(min = 56.dp, max = FastScrollBubbleWidth)
-                        .glass(CircleShape)
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        labelAt(dragFraction),
-                        style = if (sortBy == SortBy.NAME) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.labelLarge,
-                        color = colors.primary,
-                        maxLines = 1,
-                    )
-                }
             }
         }
     }
+}
+
+/** How far down the list is, 0 to 1, moving smoothly with every pixel scrolled. */
+private fun LazyListState.scrolledFraction(): Float {
+    val info = layoutInfo
+    val visible = info.visibleItemsInfo
+    val first = visible.firstOrNull() ?: return 0f
+    if (!canScrollForward) return 1f
+    val scrollable = (info.totalItemsCount - visible.size).coerceAtLeast(1)
+    val position = first.index + (firstVisibleItemScrollOffset.toFloat() / first.size.coerceAtLeast(1)).coerceIn(0f, 1f)
+    return (position / scrollable).coerceIn(0f, 1f)
 }
 
 private const val FAST_SCROLL_MIN_APPS = 40

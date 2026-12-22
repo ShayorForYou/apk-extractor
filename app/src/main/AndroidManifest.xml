@@ -18,6 +18,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
+    <!-- Only for updating this app: reads its release page on GitHub and downloads new versions. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Keeps the periodic auto-backup job scheduled across reboots. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -81,6 +84,11 @@
         <!-- PackageInstaller reports each install session's status here. -->
         <receiver
             android:name=".data.InstallResultReceiver"
+            android:exported="false" />
+
+        <!-- Android reports how each uninstall ended here. -->
+        <receiver
+            android:name=".data.UninstallResultReceiver"
             android:exported="false" />
 
         <!-- Saves new versions of the apps marked for auto-backup (see data/AutoBackup.kt). -->

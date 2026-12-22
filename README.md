@@ -4,7 +4,7 @@
   <img src="docs/images/store/feature-graphic.png" width="720" alt="APK Extractor: back up, share and install apps" />
 </p>
 
-Extract, back up, share and install Android apps. Save any installed app as an APK, keep split apps as `.apks` bundles, back apps up automatically when they update, and install `.apk`, `.apks`, `.xapk` and `.apkm` files with the built-in installer. Free and open source, with no ads and no internet permission.
+Extract, back up, share and install Android apps. Save any installed app as an APK, keep split apps as `.apks` bundles, back apps up automatically when they update, and install `.apk`, `.apks`, `.xapk` and `.apkm` files with the built-in installer. Free and open source, with no ads and no tracking. The internet is only used to update the app itself, and you can turn the automatic check off.
 
 <p align="center">
   <img src="docs/images/store/01-apps.png" width="200" alt="Back up any app: the app list with filter chips" />
@@ -38,6 +38,13 @@ Extract, back up, share and install Android apps. Save any installed app as an A
 - XAPK game data (OBB) is copied to `Android/obb` straight from the file, without a temporary copy, and only after you tap Install. Large bundles open fast: only the parts your phone needs are read.
 - When the app is already installed, shows the installed and new versions side by side, highlights what changed, and says whether it's a major, minor or patch update.
 - Warns before installing over an app signed with a different key or a newer version, and explains when a copy in Secure Folder, Dual Messenger or another user is in the way.
+
+**Uninstall**
+- Uninstall an app from its details, or several at once from the selection toolbar, and save a copy first with one switch. If the installed version is already in History, it says so.
+- System apps that were updated can go back to their factory version. Apps Android can't remove don't offer it.
+
+**Stay up to date**
+- Checks GitHub for a new version when you open the app, at most once a day, or whenever you tap Settings → Check for updates. Read what's new, then download and install it without leaving the app. Each download is checked against its published SHA-256.
 
 **Find and inspect**
 - Search from the round button beside the tab bar: the search field washes in over the tabs, and ✕ brings them back. Search by name or package, and matches are highlighted.

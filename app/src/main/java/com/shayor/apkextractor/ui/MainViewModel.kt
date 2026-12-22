@@ -1,5 +1,7 @@
 package com.shayor.apkextractor.ui
 
+import com.shayor.apkextractor.data.AppUninstaller
+import com.shayor.apkextractor.data.UninstallOutcome
 import com.shayor.apkextractor.ui.components.ToastTone
 import android.Manifest
 import android.app.Application
@@ -185,6 +187,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val historyRepo = HistoryRepository.get(app)
     private val savedFiles = SavedFiles(app)
     private val autoBackup = AutoBackup.get(app)
+    private val uninstaller = AppUninstaller(app)
 
     /** Apps that are saved automatically whenever they update. */
     val autoBackupApps: StateFlow<Set<String>> = autoBackup.watched
@@ -192,6 +195,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val autoBackupFormats: StateFlow<Map<String, SplitMode>> = autoBackup.formats
 
     val history: StateFlow<List<HistoryEntry>> = historyRepo.entries
+    val hasHistory: StateFlow<Boolean> = history.map { it.isNotEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, history.value.isNotEmpty())
 
     /** Saved files that are gone from disk (see [refreshHistory]); the UI hides or flags them. */
     val missingIds: StateFlow<Set<Long>> = historyRepo.missing
@@ -305,14 +310,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         load(fromCache = true)
         refreshHistory(force = true)
         prepareFirstScreen()
-        verifyOutputFolder()
         viewModelScope.launch { exporter.trimShareCache() }
         // Deletions whose undo window was cut short by the app closing.
         viewModelScope.launch {
             historyRepo.purge()
             releaseUnusedFolders()
         }
-        autoBackup.schedule()
+        // Both ask the system, which can take a few frames' worth of time: not on the main thread.
+        viewModelScope.launch(Dispatchers.IO) {
+            verifyOutputFolder()
+            autoBackup.schedule()
+        }
     }
 
     override fun onCleared() {
@@ -325,19 +333,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * [fromCache]: show the list saved by the previous launch straight away, then swap in the
-     * fresh one. Reading every app's label is the slow part of startup; the cache skips the wait.
+     * fresh one. Reading every app's label is the slow part of startup; the cache skips the wait, and
+     * the work too: only apps that changed since are read again, so the first scroll has the CPU.
      */
     private fun load(fromCache: Boolean = false) = viewModelScope.launch {
-        if (fromCache && allApps.value == null) {
-            cache.read()?.let { cached -> if (allApps.value == null) allApps.value = cached }
-        }
+        val cached = if (fromCache && allApps.value == null) cache.read() else null
+        if (cached != null && allApps.value == null) allApps.value = cached.apps
         try {
-            val apps = repo.loadAll()
+            val apps = repo.loadAll(known = cached?.takeIf { it.labelsCurrent }?.apps.orEmpty())
             allApps.value = apps
             loadError.value = null
             val installed = apps.mapTo(HashSet()) { it.packageName }
             _selection.update { it.filterTo(HashSet()) { p -> p in installed } }
-            cache.write(apps)
+            if (cached == null || !cached.labelsCurrent || cached.apps != apps) cache.write(apps)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -363,6 +371,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         _ready.value = true
+        prefetchIcons()
+    }
+
+    /**
+     * Loads the rest of the list's icons one by one in the background (as many as fit in memory), so a
+     * fast scroll finds them ready instead of filling in blank tiles.
+     */
+    private suspend fun prefetchIcons() {
+        delay(ICON_PREFETCH_DELAY_MS)
+        val app = getApplication<Application>()
+        val px = (ROW_ICON_DP * app.resources.displayMetrics.density).roundToInt()
+        listState.first { !it.loading }.apps
+            .take(AppIcons.capacity(px) * 3 / 4)
+            .forEach { AppIcons.load(app, it.packageName, it.iconKey, px) }
     }
 
     fun refresh() {
@@ -493,7 +515,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         taskJob?.cancel()
     }
 
-    private fun runTask(kind: TaskKind, packages: Collection<String>, splitMode: SplitMode? = null) {
+    /** [onSaved]: takes over from the result sheet once files were saved. */
+    private fun runTask(
+        kind: TaskKind,
+        packages: Collection<String>,
+        splitMode: SplitMode? = null,
+        onSaved: ((List<SavedApp>, List<Pair<String, String>>) -> Unit)? = null,
+    ) {
         if (_task.value !is TaskState.Idle || _move.value is MoveState.Moving) return
         val byPkg = allApps.value.orEmpty().associateBy { it.packageName }
         // Keep the list's order so batch progress feels natural.
@@ -561,7 +589,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     done.set(completed)
                 }
                 if (saved.isNotEmpty()) showFinished(saved.size, started)
-                report(kind, saved, savedApps, failures, settings)
+                if (onSaved != null && saved.isNotEmpty()) onSaved(savedApps, failures)
+                else report(kind, saved, savedApps, failures, settings)
             } catch (e: CancellationException) {
                 _events.trySend(
                     UiEvent.Message(
@@ -617,6 +646,71 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         clearSelection()
         val location = saved.firstOrNull()?.location ?: settings.outputFolderName ?: ApkExporter.DEFAULT_LOCATION
         _events.trySend(UiEvent.Extracted(savedApps, failures, location, settings.outputTreeUri))
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Uninstalling
+    // ---------------------------------------------------------------------------------------------
+
+    private var uninstallJob: Job? = null
+
+    /** Which of [packages] already have their installed version saved, with the file still there. */
+    fun savedVersions(packages: Collection<String>): Set<String> {
+        val apps = allApps.value.orEmpty().associateBy { it.packageName }
+        return packages.filterTo(HashSet()) { pkg ->
+            val app = apps[pkg] ?: return@filterTo false
+            listOf("apk", "apks").any { type -> historyRepo.findSaved(app, type)?.let { it.id !in missingIds.value } == true }
+        }
+    }
+
+    /**
+     * Uninstalls [packages] one after the other; Android asks about each. With [saveFirst], they are
+     * saved like any extraction, and an app that couldn't be saved is left installed.
+     */
+    fun uninstall(packages: Collection<String>, saveFirst: Boolean) {
+        val apps = allApps.value.orEmpty().filter { it.packageName in packages && it.canUninstall }
+        if (apps.isEmpty()) return
+        if (!saveFirst) return askToUninstall(apps)
+        runTask(TaskKind.EXTRACT, apps.map { it.packageName }) { saved, failures ->
+            val safe = saved.mapTo(HashSet()) { it.packageName }
+            if (failures.isNotEmpty()) {
+                val what = failures.singleOrNull()?.first ?: "${failures.size} apps"
+                _events.trySend(UiEvent.Message("Couldn't save $what, so it stays installed", ToastTone.Warning))
+            }
+            askToUninstall(apps.filter { it.packageName in safe })
+        }
+    }
+
+    private fun askToUninstall(apps: List<AppInfo>) {
+        val self = getApplication<Application>().packageName
+        uninstallJob?.cancel()
+        uninstallJob = viewModelScope.launch {
+            val removed = mutableListOf<AppInfo>()
+            var problem: String? = null
+            // This app last, if it was picked: nothing can follow it.
+            for (app in apps.sortedBy { it.packageName == self }) {
+                when (uninstaller.uninstall(app.packageName) { prompt -> _events.trySend(UiEvent.Launch(prompt)) }) {
+                    UninstallOutcome.Removed -> {
+                        removed += app
+                        // Off the list right away, without waiting for Android's broadcast.
+                        refreshPackage(app.packageName)
+                        _selection.update { it - app.packageName }
+                    }
+                    UninstallOutcome.Cancelled -> break // "Cancel" stops the rest too
+                    UninstallOutcome.Blocked ->
+                        problem = "${app.label} is protected. Turn off its device admin access first."
+                    UninstallOutcome.Failed -> problem = "Couldn't uninstall ${app.label}"
+                }
+            }
+            val done = when {
+                removed.isEmpty() -> null
+                removed.size > 1 -> "Uninstalled ${removed.size} apps"
+                removed[0].isUpdatedSystem -> "${removed[0].label} is back to its factory version"
+                else -> "Uninstalled ${removed[0].label}"
+            }
+            if (done != null) _events.trySend(UiEvent.Message(done, ToastTone.Removed))
+            if (problem != null) _events.trySend(UiEvent.Message(problem, ToastTone.Warning))
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -729,6 +823,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setDynamicColor(enabled: Boolean) = settingsRepo.update { it.copy(dynamicColor = enabled) }
     fun setAccent(argb: Int?) = settingsRepo.update { it.copy(accent = argb) }
     fun dismissTips() = settingsRepo.update { it.copy(showTips = false) }
+    fun setAutoUpdateCheck(enabled: Boolean) = settingsRepo.update { it.copy(autoUpdateCheck = enabled) }
     fun setPureBlack(enabled: Boolean) = settingsRepo.update { it.copy(pureBlack = enabled) }
     fun setSplitMode(mode: SplitMode) = settingsRepo.update { it.copy(splitMode = mode) }
     fun setNameFormat(format: NameFormat) = settingsRepo.update { it.copy(nameFormat = format) }
@@ -911,7 +1006,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         const val MIN_DIALOG_MS = 900L
         const val FIRST_SCREEN_BUDGET_MS = 1_200L
         const val FIRST_SCREEN_ICONS = 14
-        const val ROW_ICON_DP = 46f // matches the list row icon size
+        const val ICON_PREFETCH_DELAY_MS = 700L
+        const val ROW_ICON_DP = 44f // matches the list row icon size
 
         fun comparator(sortBy: SortBy, ascending: Boolean): Comparator<AppInfo> {
             val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }

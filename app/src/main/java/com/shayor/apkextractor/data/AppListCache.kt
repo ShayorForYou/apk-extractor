@@ -2,6 +2,7 @@ package com.shayor.apkextractor.data
 
 import android.content.Context
 import android.util.Log
+import androidx.core.os.ConfigurationCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -15,13 +16,24 @@ import java.io.File
  */
 class AppListCache(context: Context) {
 
-    private val file = File(context.applicationContext.filesDir, "app_list_v1.json")
+    /** [labelsCurrent] is false when the names were read in another language and need reading again. */
+    class Cached(val apps: List<AppInfo>, val labelsCurrent: Boolean)
 
-    suspend fun read(): List<AppInfo>? = withContext(Dispatchers.IO) {
+    private val file = File(context.applicationContext.filesDir, "app_list_v2.json")
+    private val config = context.applicationContext.resources.configuration
+
+    private fun languages() = ConfigurationCompat.getLocales(config).toLanguageTags()
+
+    suspend fun read(): Cached? = withContext(Dispatchers.IO) {
+        File(file.parentFile, "app_list_v1.json").delete()
         if (!file.isFile) return@withContext null
         try {
-            val array = JSONArray(file.readText())
-            List(array.length()) { i -> array.getJSONObject(i).toApp() }
+            val root = JSONObject(file.readText())
+            val array = root.getJSONArray("apps")
+            Cached(
+                List(array.length()) { i -> array.getJSONObject(i).toApp() },
+                labelsCurrent = root.getString("lang") == languages(),
+            )
         } catch (e: Exception) {
             Log.w(TAG, "Discarding unreadable app list cache", e)
             file.delete()
@@ -35,7 +47,7 @@ class AppListCache(context: Context) {
         // Write-then-rename so a crash mid-write never leaves a truncated cache behind.
         val tmp = File(file.parentFile, "${file.name}.tmp")
         runCatching {
-            tmp.writeText(array.toString())
+            tmp.writeText(JSONObject().put("lang", languages()).put("apps", array).toString())
             if (!tmp.renameTo(file)) tmp.delete()
         }.onFailure { Log.w(TAG, "Couldn't write app list cache", it) }
     }
@@ -55,6 +67,7 @@ class AppListCache(context: Context) {
         .put("lu", lastUpdateTime)
         .put("min", minSdk)
         .put("tgt", targetSdk)
+        .put("upd", isUpdatedSystem)
 
     private fun JSONObject.toApp(): AppInfo {
         val splits = getJSONArray("splits")
@@ -73,6 +86,7 @@ class AppListCache(context: Context) {
             lastUpdateTime = getLong("lu"),
             minSdk = getInt("min"),
             targetSdk = getInt("tgt"),
+            isUpdatedSystem = getBoolean("upd"),
         )
     }
 

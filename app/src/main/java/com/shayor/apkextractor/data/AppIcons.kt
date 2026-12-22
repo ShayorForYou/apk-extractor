@@ -72,8 +72,23 @@ object AppIcons {
             }
         } ?: backupUri?.let { fromBackup(app, packageName, it) }?.let { scaled(it, sizePx) }
             ?: return null
-        bitmap.prepareToDraw() // upload to GPU ahead of time
-        return bitmap.asImageBitmap().also { cache.put(cacheKey, it) }
+        return withContext(dispatcher) { onGpu(bitmap) }.asImageBitmap().also { cache.put(cacheKey, it) }
+    }
+
+    /** How many icons of [sizePx] fit in memory at once. */
+    fun capacity(sizePx: Int): Int = cache.maxSize() / (sizePx * sizePx * 4 / 1024).coerceAtLeast(1)
+
+    /**
+     * Moves the pixels to graphics memory here, on a background thread, so the first frame that shows
+     * the icon has nothing to upload. (Hardware bitmaps are only dependable from Android 9.)
+     */
+    private fun onGpu(bitmap: Bitmap): Bitmap {
+        val hardware = if (Build.VERSION.SDK_INT >= 28) {
+            runCatching { bitmap.copy(Bitmap.Config.HARDWARE, false) }.getOrNull()
+        } else {
+            null
+        }
+        return hardware ?: bitmap.also { it.prepareToDraw() }
     }
 
     private fun iconFile(context: Context, packageName: String) =

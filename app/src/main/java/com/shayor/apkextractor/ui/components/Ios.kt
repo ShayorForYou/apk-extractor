@@ -2,7 +2,9 @@ package com.shayor.apkextractor.ui.components
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -187,7 +189,9 @@ fun ActivityIndicator(
 ) {
     val head = if (spinning) {
         val transition = rememberInfiniteTransition(label = "spinner")
-        transition.animateFloat(0f, 8f, infiniteRepeatable(tween(850, easing = LinearEasing)), label = "head")
+        val turn = transition.animateFloat(0f, 8f, infiniteRepeatable(tween(850, easing = LinearEasing)), label = "head")
+        // Only eight positions per turn: redraw when the head moves on, not on every frame.
+        remember(turn) { derivedStateOf { turn.value.toInt() } }
     } else {
         null
     }
@@ -196,7 +200,7 @@ fun ActivityIndicator(
         val shown = if (spinning) n else ceil(revealed().coerceIn(0f, 1f) * n).toInt()
         val r = this.size.minDimension / 2
         val stroke = r * 0.2f
-        val step = head?.value?.toInt() ?: 0
+        val step = head?.value ?: 0
         for (i in 0 until shown) {
             val age = ((step - i) % n + n) % n // 0 = brightest
             val a = if (head != null) 1f - age * 0.1f else 0.75f
@@ -225,12 +229,15 @@ val GroupShape = RoundedCornerShape(GroupRadius)
 fun cellColor(): Color = LocalCellColor.current.takeOrElse { iosColors.cell }
 
 /** Shape of one row of a group drawn item by item (in a lazy list): round only the outer corners. */
-fun groupItemShape(first: Boolean, last: Boolean, radius: Dp = GroupRadius): Shape = when {
-    first && last -> RoundedCornerShape(radius)
-    first -> RoundedCornerShape(topStart = radius, topEnd = radius)
-    last -> RoundedCornerShape(bottomStart = radius, bottomEnd = radius)
-    else -> RoundedCornerShape(0.dp)
+fun groupItemShape(first: Boolean, last: Boolean): Shape = when {
+    first && last -> GroupShape
+    first -> GroupTopShape
+    last -> GroupBottomShape
+    else -> RectangleShape // clipped as a plain rectangle, which is all but free
 }
+
+private val GroupTopShape = RoundedCornerShape(topStart = GroupRadius, topEnd = GroupRadius)
+private val GroupBottomShape = RoundedCornerShape(bottomStart = GroupRadius, bottomEnd = GroupRadius)
 
 /** An inset grouped section: rounded rows on the grouped background. */
 @Composable
@@ -250,6 +257,17 @@ fun InsetGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
  * rounded top of the first and bottom of the last, so the rows read as one outlined card.
  */
 fun Modifier.groupEdge(first: Boolean, last: Boolean, color: Color, radius: Dp = GroupRadius): Modifier =
+    if (!first && !last) sideEdges(color) else roundedEdge(first, last, color, radius)
+
+/** Rows in the middle of a group (nearly all of them): two thin rectangles, no path to rasterize. */
+private fun Modifier.sideEdges(color: Color): Modifier = drawWithContent {
+    drawContent()
+    val side = Size(1.dp.toPx(), size.height)
+    drawRect(color, size = side)
+    drawRect(color, topLeft = Offset(size.width - side.width, 0f), size = side)
+}
+
+private fun Modifier.roundedEdge(first: Boolean, last: Boolean, color: Color, radius: Dp): Modifier =
     drawWithCache {
         val stroke = 1.dp.toPx()
         val h = stroke / 2

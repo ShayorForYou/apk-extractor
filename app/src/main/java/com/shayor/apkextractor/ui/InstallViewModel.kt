@@ -19,9 +19,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,6 +56,9 @@ class InstallViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow<InstallState>(InstallState.Idle)
     val state: StateFlow<InstallState> = _state.asStateFlow()
 
+    /** Whether there is no file being installed; unlike [state], this doesn't tick with the progress. */
+    val idle: StateFlow<Boolean> = _state.map { it is InstallState.Idle }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
     private val _canInstall = MutableStateFlow(installer.canRequestInstalls())
     val canInstall: StateFlow<Boolean> = _canInstall.asStateFlow()
 
@@ -65,6 +71,7 @@ class InstallViewModel(app: Application) : AndroidViewModel(app) {
     val storageRequest: Flow<Unit> = _storageRequest.receiveAsFlow()
 
     private var job: Job? = null
+    @Volatile
     private var sessionId = -1
     private var confirmIntent: Intent? = null
 
@@ -189,7 +196,7 @@ class InstallViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             try {
                 var last = 0
-                sessionId = installer.install(pkg) { fraction ->
+                installer.install(pkg, onSession = { sessionId = it }) { fraction ->
                     val percent = (fraction * 100).toInt()
                     if (percent != last) {
                         last = percent
@@ -200,6 +207,7 @@ class InstallViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ExportException) {
+                finishSession()
                 _state.value = InstallState.Failed(e.message ?: ApkInstaller.CANT_INSTALL, pkg)
             }
         }

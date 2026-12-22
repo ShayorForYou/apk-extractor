@@ -1,5 +1,10 @@
 package com.shayor.apkextractor.ui.screens
 
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.ui.draw.drawWithCache
+import com.shayor.apkextractor.ui.UpdateState
+import com.shayor.apkextractor.ui.UpdateViewModel
+import com.shayor.apkextractor.ui.components.ActivityIndicator
 import com.shayor.apkextractor.ui.components.ToastTone
 import com.shayor.apkextractor.ui.components.toast
 import android.content.ActivityNotFoundException
@@ -108,7 +113,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -127,6 +131,7 @@ import com.shayor.apkextractor.ui.theme.appColors
 @Composable
 fun SettingsScreen(
     vm: MainViewModel,
+    updateVm: UpdateViewModel,
     snackbar: SnackbarHostState,
     contentPadding: PaddingValues,
     onOpenApp: (String) -> Unit,
@@ -154,16 +159,11 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .glassSource()
                 // The faint blue glow of the app's canvas, high behind the first card.
-                .drawBehind {
-                    drawCircle(
-                        Brush.radialGradient(
-                            listOf(c.glow, Color.Transparent),
-                            center = Offset(size.width / 2f, 0f),
-                            radius = size.width * 0.95f,
-                        ),
-                        radius = size.width * 0.95f,
-                        center = Offset(size.width / 2f, 0f),
-                    )
+                .drawWithCache {
+                    val center = Offset(size.width / 2f, 0f)
+                    val radius = size.width * 0.95f
+                    val brush = Brush.radialGradient(listOf(c.glow, Color.Transparent), center, radius)
+                    onDrawBehind { drawCircle(brush, radius, center) }
                 }
                 .verticalScroll(scroll)
                 .padding(contentPadding)
@@ -263,6 +263,20 @@ fun SettingsScreen(
                 )
             }
             SettingsFooter("Files prepared for sharing are kept here until you clear them.")
+
+            SettingsLabel("Updates")
+            SettingsGroup {
+                UpdateRow(updateVm)
+                SettingsDivider(IconRowInset)
+                SettingsToggleRow(
+                    Icons.Rounded.Autorenew,
+                    "Check automatically",
+                    "At most once a day, when you open the app",
+                    settings.autoUpdateCheck,
+                    vm::setAutoUpdateCheck,
+                )
+            }
+            SettingsFooter("Updates come from the app's page on GitHub. This is the only thing the app uses the internet for.")
         }
 
         GlassTopBar("Settings", collapsed = collapsed)
@@ -305,6 +319,33 @@ fun SettingsScreen(
             onDismiss = { picker = null },
         )
     }
+}
+
+/** Checks for a new version, or opens the one that was found. Its own composable: a download ticks here. */
+@Composable
+private fun UpdateRow(vm: UpdateViewModel) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val found = state as? UpdateState.Found
+    SettingsNavRow(
+        if (found != null) "Update available" else "Check for updates",
+        icon = Icons.Rounded.SystemUpdate,
+        value = when (val s = state) {
+            is UpdateState.None -> if (s.checked) "Up to date" else "v${BuildConfig.VERSION_NAME}"
+            UpdateState.Checking -> "Checking…"
+            is UpdateState.Downloading -> "Downloading ${(s.progress * 100).toInt()}%"
+            is UpdateState.Installing -> "Installing…"
+            is UpdateState.Found -> "v${s.release.version}"
+        },
+        valueColor = if (found != null) appColors.accent else appColors.textSecondary,
+        chevron = found != null,
+        enabled = state !is UpdateState.Checking,
+        trailing = if (state is UpdateState.Checking) {
+            { ActivityIndicator(size = 16.dp) }
+        } else {
+            null
+        },
+        onClick = vm::checkNow,
+    )
 }
 
 // ---- Settings pieces -------------------------------------------------------------------------------
@@ -391,6 +432,7 @@ private fun SettingsNavRow(
     value: String? = null,
     subtitle: String? = null,
     titleColor: Color = appColors.textPrimary,
+    valueColor: Color = appColors.textSecondary,
     chevron: Boolean = true,
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
@@ -418,7 +460,7 @@ private fun SettingsNavRow(
             Spacer(Modifier.width(12.dp))
             Text(
                 value,
-                color = c.textSecondary,
+                color = valueColor,
                 fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
