@@ -18,9 +18,9 @@ android {
         applicationId = "com.shayor.apkextractor"
         minSdk = 24
         targetSdk = 37
-        versionCode = 9
+        versionCode = 10
 
-        versionName = "3.0.0"
+        versionName = "3.0.1"
 
         // Where the app looks for its own updates. To try an update without publishing one, point a debug
         // build at a local copy of the feed: ./gradlew installDebug -PupdateFeed=http://localhost:8000/latest.json

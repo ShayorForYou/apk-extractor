@@ -9,14 +9,10 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -48,7 +44,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -72,7 +67,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.shayor.apkextractor.data.AppDetails
@@ -206,12 +200,12 @@ fun AppDetailsSheet(
     val sheetState = rememberIosSheetState()
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
-    // Uninstall asks right here: the app stays at the top and the rest of the sheet turns into the question.
-    var asking by rememberSaveable(app.packageName) { mutableStateOf(false) }
-    LaunchedEffect(asking) { if (asking) scroll.animateScrollTo(0) }
+    // Uninstall asks right here, on a card that rises over the details. Only the card reads this, so
+    // nothing else in the sheet is composed again.
+    val asking = rememberSaveable(app.packageName) { mutableStateOf(false) }
 
     IosSheet(onDismiss, sheetState) {
-        BackHandler(asking) { asking = false }
+        Box {
         Column(
             Modifier
                 .sheetScroll(scroll)
@@ -239,137 +233,121 @@ fun AppDetailsSheet(
                 CloseButton(onDismiss)
             }
 
-            AnimatedContent(
-                asking,
-                transitionSpec = {
-                    (fadeIn(tween(200, delayMillis = 60)) togetherWith fadeOut(tween(120)))
-                        .using(SizeTransform { _, _ -> spring(stiffness = 420f, visibilityThreshold = IntSize.VisibilityThreshold) })
-                },
-                label = "uninstall",
-            ) { question ->
-                if (question) {
-                    UninstallQuestion(
-                        title = if (app.isUpdatedSystem) "Uninstall its updates?" else "Uninstall this app?",
-                        apps = listOf(app),
-                        skipped = 0,
-                        allSaved = remember { isSaved() },
-                        saveLocation = saveLocation,
-                        saveFirst = saveBeforeUninstall,
-                        onCancel = { asking = false },
-                        // Slide the sheet away first, so Android's prompt doesn't open over a closing sheet.
-                        onUninstall = { saveFirst ->
-                            scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                onDismiss()
-                                onUninstall(saveFirst)
-                            }
-                        },
-                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 26.dp, bottom = 4.dp),
-                    )
-                } else {
-                    Column {
-                    Spacer(Modifier.height(14.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        PrimaryButton(
-                            if (app.isSplit && format == SplitMode.BUNDLE) "Extract APKS" else "Extract APK",
-                            onClick = { onExtract(mode) },
-                            icon = LineIcons.Save,
-                            modifier = Modifier.weight(1f),
-                            height = 46.dp,
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        ShareButton(app.isSplit, onShare = { chosen -> onShare(chosen ?: mode) }, size = 46.dp)
-                    }
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PrimaryButton(
+                    if (app.isSplit && format == SplitMode.BUNDLE) "Extract APKS" else "Extract APK",
+                    onClick = { onExtract(mode) },
+                    icon = LineIcons.Save,
+                    modifier = Modifier.weight(1f),
+                    height = 46.dp,
+                )
+                Spacer(Modifier.width(10.dp))
+                ShareButton(app.isSplit, onShare = { chosen -> onShare(chosen ?: mode) }, size = 46.dp)
+            }
 
-                    // Like the action buttons on an iOS contact card.
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        QuickAction(
-                            "Open",
-                            LineIcons.Open,
-                            onClick = { launchIntent?.let { safeStart(context, it) } },
-                            enabled = launchIntent != null,
-                            modifier = Modifier.weight(1f),
+            // Like the action buttons on an iOS contact card.
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickAction(
+                    "Open",
+                    LineIcons.Open,
+                    onClick = { launchIntent?.let { safeStart(context, it) } },
+                    enabled = launchIntent != null,
+                    modifier = Modifier.weight(1f),
+                )
+                QuickAction(
+                    "App info",
+                    LineIcons.Info,
+                    onClick = {
+                        safeStart(
+                            context,
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null)),
                         )
-                        QuickAction(
-                            "App info",
-                            LineIcons.Info,
-                            onClick = {
-                                safeStart(
-                                    context,
-                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null)),
-                                )
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                        QuickAction("Store", LineIcons.Bag, onClick = { openStore(context, app.packageName) }, modifier = Modifier.weight(1f))
-                        // Not for apps built into the system: Android can't remove those.
-                        if (app.canUninstall) {
-                            QuickAction("Uninstall", LineIcons.Trash, onClick = { asking = true }, tint = p.red, modifier = Modifier.weight(1f))
-                        }
-                    }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                QuickAction("Store", LineIcons.Bag, onClick = { openStore(context, app.packageName) }, modifier = Modifier.weight(1f))
+                // Not for apps built into the system: Android can't remove those.
+                if (app.canUninstall) {
+                    QuickAction("Uninstall", LineIcons.Trash, onClick = { asking.value = true }, tint = p.red, modifier = Modifier.weight(1f))
+                }
+            }
 
-                    if (app.isSplit) {
-                        FormatPicker(format, onSelect = {
-                            format = it
-                            if (autoBackup) onBackupFormatChange(it)
-                        })
-                    }
+            if (app.isSplit) {
+                FormatPicker(format, onSelect = {
+                    format = it
+                    if (autoBackup) onBackupFormatChange(it)
+                })
+            }
 
-                    SectionHeader("Backup", top = 18.dp)
-                    InsetGroup {
-                        SwitchCell(
-                            "Auto-backup",
-                            autoBackup,
-                            { on -> onAutoBackupChange(on, if (app.isSplit) format else null) },
-                            icon = { IconTile(LineIcons.Refresh, p.label, size = 38.dp) },
-                            // Split apps: say which format, so the link with Save as above is plain to see.
-                            subtitle = when {
-                                !app.isSplit -> "Each new version, to $saveLocation"
-                                format == SplitMode.BUNDLE -> "Each new version as APKS, to $saveLocation"
-                                else -> "Each new version as one APK, to $saveLocation"
-                            },
-                        )
-                    }
+            SectionHeader("Backup", top = 18.dp)
+            InsetGroup {
+                SwitchCell(
+                    "Auto-backup",
+                    autoBackup,
+                    { on -> onAutoBackupChange(on, if (app.isSplit) format else null) },
+                    icon = { IconTile(LineIcons.Refresh, p.label, size = 38.dp) },
+                    // Split apps: say which format, so the link with Save as above is plain to see.
+                    subtitle = when {
+                        !app.isSplit -> "Each new version, to $saveLocation"
+                        format == SplitMode.BUNDLE -> "Each new version as APKS, to $saveLocation"
+                        else -> "Each new version as one APK, to $saveLocation"
+                    },
+                )
+            }
 
-                    SectionHeader("Information", top = 18.dp)
-                    InsetGroup {
-                        InfoRow("Package", app.packageName, onClick = { copyToClipboard(context, "Package name", app.packageName) }) {
-                            Icon(LineIcons.Copy, contentDescription = "Copy", tint = p.tertiaryLabel, modifier = Modifier.size(15.dp))
-                        }
-                        CellDivider()
-                        InfoRow("Version code", app.versionCode.toString())
-                        CellDivider()
-                        InfoRow("Android", "${androidName(app.minSdk)}+ · targets ${androidName(app.targetSdk)}")
-                        CellDivider()
-                        InfoRow("Installed", dateFormat.format(Date(app.firstInstallTime)))
-                        CellDivider()
-                        InfoRow("Updated", dateFormat.format(Date(app.lastUpdateTime)))
-                        CellDivider()
-                        InfoRow("Installed from", details?.let { it.installer ?: "Unknown" } ?: "…")
-                        CellDivider()
-                        val signatures = details?.signatures.orEmpty()
-                        val signature = signatures.firstOrNull()
-                        InfoRow(
-                            "Signature",
-                            when {
-                                details == null -> "…"
-                                signature == null -> "Unknown"
-                                else -> "SHA-256 ${signature.take(11)}…${signature.takeLast(5)}"
-                            },
-                            onClick = if (signature != null) {
-                                { copyToClipboard(context, "Signature", signatures.joinToString("\n")) }
-                            } else {
-                                null
-                            },
-                        ) {
-                            if (signature != null) {
-                                Icon(LineIcons.Copy, contentDescription = "Copy", tint = p.tertiaryLabel, modifier = Modifier.size(15.dp))
-                            }
-                        }
-                    }
+            SectionHeader("Information", top = 18.dp)
+            InsetGroup {
+                InfoRow("Package", app.packageName, onClick = { copyToClipboard(context, "Package name", app.packageName) }) {
+                    Icon(LineIcons.Copy, contentDescription = "Copy", tint = p.tertiaryLabel, modifier = Modifier.size(15.dp))
+                }
+                CellDivider()
+                InfoRow("Version code", app.versionCode.toString())
+                CellDivider()
+                InfoRow("Android", "${androidName(app.minSdk)}+ · targets ${androidName(app.targetSdk)}")
+                CellDivider()
+                InfoRow("Installed", dateFormat.format(Date(app.firstInstallTime)))
+                CellDivider()
+                InfoRow("Updated", dateFormat.format(Date(app.lastUpdateTime)))
+                CellDivider()
+                InfoRow("Installed from", details?.let { it.installer ?: "Unknown" } ?: "…")
+                CellDivider()
+                val signatures = details?.signatures.orEmpty()
+                val signature = signatures.firstOrNull()
+                InfoRow(
+                    "Signature",
+                    when {
+                        details == null -> "…"
+                        signature == null -> "Unknown"
+                        else -> "SHA-256 ${signature.take(11)}…${signature.takeLast(5)}"
+                    },
+                    onClick = if (signature != null) {
+                        { copyToClipboard(context, "Signature", signatures.joinToString("\n")) }
+                    } else {
+                        null
+                    },
+                ) {
+                    if (signature != null) {
+                        Icon(LineIcons.Copy, contentDescription = "Copy", tint = p.tertiaryLabel, modifier = Modifier.size(15.dp))
                     }
                 }
             }
+        }
+        UninstallCard(
+            asking,
+            app = app,
+            isSaved = isSaved,
+            saveLocation = saveLocation,
+            saveFirst = saveBeforeUninstall,
+            // Slide the sheet away first, so Android's prompt doesn't open over a closing sheet.
+            onUninstall = { saveFirst ->
+                scope.launch { sheetState.hide() }.invokeOnCompletion {
+                    onDismiss()
+                    onUninstall(saveFirst)
+                }
+            },
+        )
         }
     }
 }

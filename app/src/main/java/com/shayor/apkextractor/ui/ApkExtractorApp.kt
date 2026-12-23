@@ -7,6 +7,7 @@ import com.shayor.apkextractor.ui.components.Glyph
 import com.shayor.apkextractor.ui.components.InkButton
 import com.shayor.apkextractor.ui.components.Line
 import com.shayor.apkextractor.ui.components.ToastVisuals
+import com.shayor.apkextractor.ui.components.BottomFrost
 import com.shayor.apkextractor.ui.components.frostBar
 import com.shayor.apkextractor.ui.components.frostThumb
 import com.shayor.apkextractor.ui.theme.FrostShapes
@@ -364,6 +365,7 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
             ) { shown ->
                 tabStates.SaveableStateProvider(shown.name) {
                 CompositionLocalProvider(LocalGlassKey provides shown) {
+                Box(Modifier.fillMaxSize()) {
                 when (shown) {
                     Tab.APPS -> AppsScreen(
                         vm = vm,
@@ -391,6 +393,9 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
                         onOpenApp = { detailsPkg = it },
                         onBrowseApps = { goTo(Tab.APPS) },
                     )
+                }
+                // The Apps page places its own, beneath its floating pills.
+                if (shown != Tab.APPS) BottomFrost()
                 }
                 }
                 }

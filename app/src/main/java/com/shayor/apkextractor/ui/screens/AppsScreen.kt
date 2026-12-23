@@ -153,6 +153,7 @@ import com.shayor.apkextractor.ui.components.frostBar
 import com.shayor.apkextractor.ui.components.WordTag
 import com.shayor.apkextractor.ui.components.frostPanel
 import com.shayor.apkextractor.ui.components.frostSections
+import com.shayor.apkextractor.ui.components.BottomFrost
 import com.shayor.apkextractor.ui.components.frostSource
 import com.shayor.apkextractor.ui.components.frostTile
 import com.shayor.apkextractor.ui.components.pressScale
@@ -416,6 +417,8 @@ fun AppsScreen(
                 }
             }
         }
+
+        BottomFrost()
 
         // Beside the glass source, not in it: its bubble is glass, which must not be its own backdrop.
         if (!state.loading) {

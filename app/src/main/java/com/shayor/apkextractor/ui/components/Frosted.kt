@@ -10,6 +10,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -296,6 +302,51 @@ fun Modifier.frostBar(shape: Shape = FrostShapes.Bar): Modifier {
                 drawPath(path, rim, style = stroke)
             }
         }
+}
+
+/**
+ * Blurs the page away towards the bottom edge, so rows melt before they reach the floating bar
+ * instead of showing beside and below it. Place it over the page's glass source. It follows the bar
+ * up when the keyboard opens.
+ */
+@OptIn(ExperimentalHazeApi::class)
+@Composable
+fun BoxScope.BottomFrost() {
+    val p = frost
+    val state = LocalGlassState.current ?: return
+    val key = LocalGlassKey.current
+    val solid = tabBarClearance() + 4.dp
+    val height = solid + 60.dp
+    val style = remember(p) {
+        val tint = p.base.last()
+        HazeStyle(
+            backgroundColor = tint,
+            tints = listOf(HazeTint(tint.copy(alpha = 0.62f))),
+            blurRadius = 24.dp,
+            noiseFactor = 0f,
+            fallbackTint = HazeTint(tint.copy(alpha = 0.94f)),
+        )
+    }
+    // Eased, so there is no visible line where the blur begins.
+    val fade = remember(height, solid) {
+        val end = 1f - solid / height
+        Brush.verticalGradient(
+            0f to Color.Transparent, end * 0.3f to Color.Black.copy(alpha = 0.16f),
+            end * 0.65f to Color.Black.copy(alpha = 0.68f), end to Color.Black, 1f to Color.Black,
+        )
+    }
+    Box(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
+            .fillMaxWidth()
+            .height(height)
+            .hazeEffect(state, style) {
+                inputScale = HazeInputScale.Fixed(0.34f)
+                mask = fade
+                if (key != null) canDrawArea = { it.key == key }
+            },
+    )
 }
 
 /** Dissolves content under the status bar instead of cutting it off. */

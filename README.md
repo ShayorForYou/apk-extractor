@@ -40,7 +40,7 @@ Extract, back up, share and install Android apps. Save any installed app as an A
 - Warns before installing over an app signed with a different key or a newer version, and explains when a copy in Secure Folder, Dual Messenger or another user is in the way.
 
 **Uninstall**
-- Uninstall an app from its details, where the sheet itself turns into the question, or several at once from the selection toolbar.
+- Uninstall an app from its details, where a small card rises to ask first, or several at once from the selection toolbar.
 - A copy is saved to History first, unless that version is already there, so you can reinstall the app later (without its data). Turn this off with Settings → Save before uninstalling.
 - System apps that were updated can go back to their factory version. Apps Android can't remove don't offer it.
 

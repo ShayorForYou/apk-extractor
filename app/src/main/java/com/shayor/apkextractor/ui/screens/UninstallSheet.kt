@@ -1,6 +1,12 @@
 package com.shayor.apkextractor.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,17 +16,38 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -37,9 +64,13 @@ import com.shayor.apkextractor.ui.components.IosSheet
 import com.shayor.apkextractor.ui.components.LineIcons
 import com.shayor.apkextractor.ui.components.PrimaryButton
 import com.shayor.apkextractor.ui.components.SecondaryButton
+import com.shayor.apkextractor.ui.components.frostTile
 import com.shayor.apkextractor.ui.components.rememberFileSize
 import com.shayor.apkextractor.ui.components.rememberIosSheetState
+import com.shayor.apkextractor.ui.theme.FrostShapes
+import com.shayor.apkextractor.ui.theme.frost
 import com.shayor.apkextractor.ui.theme.iosColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 
@@ -116,8 +147,119 @@ fun UninstallSheet(
 }
 
 /**
+ * The uninstall question over an app's details: the sheet dims and a card rises from its lower edge.
+ *
+ * The sheet itself never changes size, and the card is composed and measured while nothing moves, so
+ * showing it only slides a finished layer. (Growing or shrinking the sheet instead means a new layout,
+ * shadow and outline for every frame.)
+ */
+@Composable
+internal fun BoxScope.UninstallCard(
+    asking: MutableState<Boolean>,
+    app: AppInfo,
+    isSaved: () -> Boolean,
+    saveLocation: String,
+    /** The setting: save the app first if this version isn't saved yet. */
+    saveFirst: Boolean,
+    onUninstall: (saveFirst: Boolean) -> Unit,
+) {
+    if (!app.canUninstall) return
+    val open = asking.value
+    val p = iosColors
+    val f = frost
+    BackHandler(open) { asking.value = false }
+
+    val rise = remember { Animatable(if (open) 1f else 0f) }
+    LaunchedEffect(open) {
+        if (open) {
+            rise.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 420f))
+        } else {
+            rise.animateTo(0f, tween(180))
+        }
+    }
+    val shown by remember { derivedStateOf { rise.value > 0f } }
+    // Built once the sheet has come to rest, unless it is asked for sooner.
+    var ready by remember { mutableStateOf(open) }
+    LaunchedEffect(Unit) {
+        delay(CARD_BUILD_DELAY_MS)
+        ready = true
+    }
+
+    if (shown || open) {
+        Spacer(
+            Modifier
+                .matchParentSize()
+                .pointerInput(Unit) { detectTapGestures { asking.value = false } }
+                .graphicsLayer {
+                    alpha = 0.72f * rise.value.coerceIn(0f, 1f)
+                    // One colour: no need to draw it aside first to fade it.
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                }
+                // Over the grabber too, which sits above this box; the sheet's outline clips the rest.
+                .drawBehind {
+                    val above = 24.dp.toPx()
+                    drawRect(f.base[1], Offset(0f, -above), Size(size.width, size.height + above))
+                },
+        )
+    }
+    if (ready || open) {
+        val shape = FrostShapes.Bar
+        // By day a shade under white, so the white glass of Cancel still shows on it.
+        val card = if (f.dark) f.tile else lerp(Color.White, f.base[1], 0.7f)
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, placeable.height) {
+                        // Not placed while closed: nothing to draw, touch or read out.
+                        if (shown) {
+                            placeable.placeWithLayer(0, 0) {
+                                translationY = (1f - rise.value) * placeable.height
+                                // Kept as one picture, shadow and all, so moving it draws nothing again.
+                                compositingStrategy = CompositingStrategy.Offscreen
+                            }
+                        }
+                    }
+                }
+                // The room above is for the shadow, which the picture would otherwise cut off.
+                .padding(start = 8.dp, end = 8.dp, top = 40.dp, bottom = 8.dp)
+                .frostTile(f, shape, card, lift = 24.dp)
+                .clip(shape)
+                .drawWithCache {
+                    val center = Offset(size.width / 2, 44.dp.toPx())
+                    val glow = Brush.radialGradient(listOf(p.red.copy(alpha = if (f.dark) 0.26f else 0.16f), p.red.copy(alpha = 0f)), center, size.width * 0.5f)
+                    onDrawBehind { drawRect(glow) }
+                }
+                // Taps between the buttons stay on the card.
+                .pointerInput(Unit) { detectTapGestures { } }
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp)
+                .padding(top = 22.dp, bottom = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            AppIcon(app.packageName, app.iconKey, 60.dp)
+            Spacer(Modifier.height(14.dp))
+            UninstallQuestion(
+                title = if (app.isUpdatedSystem) "Uninstall updates to ${app.label}?" else "Uninstall ${app.label}?",
+                apps = listOf(app),
+                skipped = 0,
+                allSaved = remember(open) { isSaved() },
+                saveLocation = saveLocation,
+                saveFirst = saveFirst,
+                onCancel = { asking.value = false },
+                onUninstall = onUninstall,
+            )
+        }
+    }
+}
+
+/** Longer than the sheet takes to slide in. */
+private const val CARD_BUILD_DELAY_MS = 450L
+
+/**
  * What is about to happen, whether a copy is kept, and the two answers. Shared by [UninstallSheet]
- * and the app's own details sheet, which turns into this.
+ * and [UninstallCard].
  */
 @Composable
 internal fun UninstallQuestion(
