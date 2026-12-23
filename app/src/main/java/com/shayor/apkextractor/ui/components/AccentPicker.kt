@@ -1,122 +1,155 @@
 package com.shayor.apkextractor.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.core.graphics.ColorUtils
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.shayor.apkextractor.ui.theme.AccentPresets
+import androidx.compose.ui.window.Dialog
+import androidx.core.graphics.ColorUtils
+import com.shayor.apkextractor.ui.theme.AccentPairs
+import com.shayor.apkextractor.ui.theme.FrostShapes
+import com.shayor.apkextractor.ui.theme.FrostType
+import com.shayor.apkextractor.ui.theme.LocalFrost
+import com.shayor.apkextractor.ui.theme.frost
+import com.shayor.apkextractor.ui.theme.frostPalette
+
 
 /**
- * Accent swatches plus a "custom" swatch that opens a hue / intensity picker (with an exact hex field).
- * [selected] is the stored ARGB value, or null for the default (first preset).
+ * One row: the ready-made pairs, then a "custom" swatch that opens the picker for one colour or two.
+ * [first] and [second] are the stored ARGB values: none for the default pair, only [first] for one colour.
  */
 @Composable
-fun AccentPicker(selected: Int?, onSelect: (Int?) -> Unit, modifier: Modifier = Modifier) {
+fun AccentPicker(first: Int?, second: Int?, onSelect: (first: Int?, second: Int?) -> Unit, modifier: Modifier = Modifier) {
     var showCustom by rememberSaveable { mutableStateOf(false) }
-    val presetArgbs = AccentPresets.map { it.color.toArgb() }
-    val isCustom = selected != null && selected !in presetArgbs
+    // The first pair is the default, stored as "nothing chosen".
+    val pair = if (first == null) 0 else AccentPairs.indexOfFirst { it.first.toArgb() == first && it.second.toArgb() == second }
 
-    FlowRow(
-        modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        AccentPresets.forEachIndexed { i, preset ->
-            val active = if (i == 0) selected == null || selected == presetArgbs[0] else selected == presetArgbs[i]
+    // Always one line: the swatches shrink a little on narrow screens.
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val size = Modifier.weight(1f, fill = false).widthIn(max = 44.dp).aspectRatio(1f)
+        AccentPairs.forEachIndexed { i, preset ->
             Swatch(
-                fill = SolidColor(preset.color),
-                active = active,
+                fill = PairBrushes[i],
+                active = i == pair,
                 label = preset.name,
-                // The first preset is the default, stored as "no custom accent".
-                onClick = { onSelect(if (i == 0) null else presetArgbs[i]) },
+                onClick = { if (i == 0) onSelect(null, null) else onSelect(preset.first.toArgb(), preset.second.toArgb()) },
+                modifier = size,
             )
         }
+        val custom = if (pair < 0) first else null
         Swatch(
-            fill = if (isCustom) SolidColor(Color(selected!!)) else RainbowBrush,
-            active = isCustom,
+            fill = if (custom != null) remember(custom, second) { splitBrush(Color(custom), Color(second ?: custom)) } else RainbowBrush,
+            active = custom != null,
             label = "Custom color",
             onClick = { showCustom = true },
-            icon = if (isCustom) null else Icons.Rounded.Add,
+            modifier = size,
+            icon = if (custom != null) null else LineIcons.Plus,
+            pale = custom != null && maxOf(Color(custom).luminance(), Color(second ?: custom).luminance()) > 0.45f,
         )
     }
 
     if (showCustom) {
-        HexColorDialog(
-            initial = selected?.let { Color(it) },
+        CustomColorDialog(
+            first = first?.let { Color(it) } ?: AccentPairs[0].first,
+            second = if (first == null) AccentPairs[0].second else second?.let { Color(it) },
             onDismiss = { showCustom = false },
-            onApply = {
-                onSelect(it.toArgb())
+            onApply = { a, b ->
+                val default = AccentPairs[0]
+                if (a == default.first && b == default.second) onSelect(null, null) else onSelect(a.toArgb(), b?.toArgb())
                 showCustom = false
             },
         )
     }
 }
 
-private val UppercaseTransformation = VisualTransformation { text ->
-    TransformedText(AnnotatedString(text.text.uppercase()), OffsetMapping.Identity)
+/** Keeps hex digits only, six at most, so a code pasted with its # works too. */
+private val HexOnly = InputTransformation {
+    val typed = asCharSequence().toString()
+    val clean = typed.filter { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' }.take(6)
+    if (clean != typed) replace(0, length, clean)
 }
+
+/** Shown in upper case; the text itself stays as typed, as rewriting it would confuse the keyboard. */
+private val ShowUppercase = OutputTransformation {
+    for (i in 0 until length) {
+        val c = asCharSequence()[i]
+        if (c.isLowerCase()) replace(i, i + 1, c.uppercase())
+    }
+}
+
+/** Two colours side by side with a clean diagonal edge. */
+private fun splitBrush(first: Color, second: Color): Brush =
+    if (first == second) SolidColor(first) else Brush.linearGradient(0.5f to first, 0.5f to second)
+
+private val PairBrushes = AccentPairs.map { splitBrush(it.first, it.second) }
 
 private val RainbowBrush = Brush.sweepGradient(
     listOf(
@@ -131,12 +164,14 @@ private fun Swatch(
     active: Boolean,
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    /** Part of [fill] is too light for a white tick: a soft shade goes behind it. */
+    pale: Boolean = false,
 ) {
     val ring = MaterialTheme.colorScheme.onSurface
     Box(
-        Modifier
-            .size(44.dp)
+        modifier
             .clip(CircleShape)
             .then(if (active) Modifier.border(2.dp, ring, CircleShape) else Modifier)
             .clickable(role = Role.RadioButton, onClick = onClick)
@@ -150,7 +185,12 @@ private fun Swatch(
         contentAlignment = Alignment.Center,
     ) {
         when {
-            active -> Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            active -> Icon(
+                LineIcons.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.then(if (pale) Modifier.background(Color.Black.copy(alpha = 0.45f), CircleShape).padding(3.dp) else Modifier).size(18.dp),
+            )
             icon != null -> Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
     }
@@ -175,122 +215,118 @@ private fun hueIntensityOf(color: Color): Pair<Float, Float> {
 
 private fun hexOf(color: Color) = "%06X".format(color.toArgb() and 0xFFFFFF)
 
-@Composable
-private fun HexColorDialog(initial: Color?, onDismiss: () -> Unit, onApply: (Color) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val start = initial ?: accentFrom(220f, 0.6f)
-    var color by remember { mutableStateOf(start) }
-    var hue by remember { mutableFloatStateOf(hueIntensityOf(start).first) }
-    var intensity by remember { mutableFloatStateOf(hueIntensityOf(start).second) }
-    var field by remember { mutableStateOf(TextFieldValue(hexOf(start))) }
+/** One colour being edited: the sliders and the hex field are two views of it. */
+@Stable
+private class ColorDraft(start: Color) {
+    var color by mutableStateOf(start)
+        private set
+    var hue by mutableFloatStateOf(hueIntensityOf(start).first)
+        private set
+    var intensity by mutableFloatStateOf(hueIntensityOf(start).second)
+        private set
+    val field = TextFieldState(hexOf(start))
 
-    fun fromSliders(h: Float, i: Float) {
-        hue = h
-        intensity = i
-        color = accentFrom(h, i)
-        field = TextFieldValue(hexOf(color), selection = TextRange(6))
+    /** While a slider moves, the code is shown as plain text: a text field is too heavy to rewrite every frame. */
+    var sliding by mutableStateOf(false)
+        private set
+
+    val typedValid get() = sliding || field.text.length == 6
+
+    fun slide(hue: Float = this.hue, intensity: Float = this.intensity) {
+        sliding = true
+        this.hue = hue
+        this.intensity = intensity
+        color = accentFrom(hue, intensity)
     }
 
-    val hex = field.text
-    val typedValid = hex.length == 6
+    fun endSlide() {
+        if (!sliding) return
+        field.setTextAndPlaceCursorAtEnd(hexOf(color))
+        sliding = false
+    }
+
+    /** Takes over what is in the field once it is a full code: the sliders move to it. */
+    fun readField() {
+        if (sliding || !typedValid) return
+        val typed = Color(0xFF000000 or field.text.toString().toLong(16))
+        if (typed == color) return
+        color = typed
+        val (h, i) = hueIntensityOf(typed)
+        hue = h
+        intensity = i
+    }
+
+    /** Back to the last whole code, when the other colour is picked with this one half typed. */
+    fun settle() {
+        endSlide()
+        if (!typedValid) field.setTextAndPlaceCursorAtEnd(hexOf(color))
+    }
+
+    companion object {
+        val Saver = androidx.compose.runtime.saveable.Saver<ColorDraft, Int>({ it.color.toArgb() }, { ColorDraft(Color(it)) })
+    }
+}
+
+/**
+ * Picks one colour or two. Nothing in here changes the dialog's size, and a dragged slider only
+ * updates what shows its colour: this function itself doesn't read the drafts.
+ */
+@Composable
+private fun CustomColorDialog(first: Color, second: Color?, onDismiss: () -> Unit, onApply: (Color, Color?) -> Unit) {
+    val one = rememberSaveable(saver = ColorDraft.Saver) { ColorDraft(first) }
+    // With no second colour yet, offer one from across the colour wheel.
+    val other = rememberSaveable(saver = ColorDraft.Saver) { ColorDraft(second ?: accentFrom((one.hue + 160f) % 360f, 0.6f)) }
+    var two by rememberSaveable { mutableStateOf(second != null) }
+    var onSecond by rememberSaveable { mutableStateOf(false) }
+    val draft = if (two && onSecond) other else one
+
+    fun edit(second: Boolean) {
+        draft.settle()
+        onSecond = second
+    }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = colors.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth(),
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(FrostShapes.Panel)
+                .frostBackdrop(frost, RoomLight.Sheet)
+                .frostPanel(frost, FrostShapes.Panel, 0.6f),
         ) {
-            Column(Modifier.padding(horizontal = 22.dp, vertical = 22.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp)) {
                 Text("Custom color", style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(16.dp))
-
-                ColorPreview(color)
-
-                Spacer(Modifier.height(22.dp))
-                SliderLabel("Hue")
-                GradientSlider(
-                    value = hue / 360f,
-                    brush = remember { Brush.horizontalGradient(List(13) { accentFrom(it * 30f, 1f) }) },
-                    thumb = color,
-                    label = "Hue",
-                    onChange = { fromSliders(it * 360f, intensity) },
+                Spacer(Modifier.height(14.dp))
+                FrostSegmented(
+                    options = OneOrTwo,
+                    selected = two,
+                    label = { if (it) "Two colors" else "One color" },
+                    onSelect = {
+                        edit(second = false)
+                        two = it
+                    },
                 )
+                Spacer(Modifier.height(12.dp))
+                ColorPreview(one, if (two) other else null)
+                Spacer(Modifier.height(12.dp))
+                ColorHalves(one, other, two, onSecond && two, onPick = ::edit)
+
                 Spacer(Modifier.height(16.dp))
-                SliderLabel("Intensity")
-                GradientSlider(
-                    value = intensity,
-                    brush = remember(hue) { Brush.horizontalGradient(listOf(accentFrom(hue, 0f), accentFrom(hue, 1f))) },
-                    thumb = color,
-                    label = "Intensity",
-                    onChange = { fromSliders(hue, it) },
-                )
+                ColorSliders(draft)
+                Spacer(Modifier.height(16.dp))
+                HexField(draft)
+                Spacer(Modifier.height(8.dp))
+                ColorHint(draft, two, onSecond && two)
 
-                Spacer(Modifier.height(20.dp))
-                // Exact value: always in sync with the sliders; typing a code moves them.
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .clip(CircleShape)
-                        .background(colors.surfaceContainerHigh)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("HEX", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                    Spacer(Modifier.width(12.dp))
-                    Text("#", style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant)
-                    Spacer(Modifier.width(2.dp))
-                    BasicTextField(
-                        value = field,
-                        // Only drop invalid characters; never rewrite case while the keyboard is
-                        // composing (that scrambles input). Shown upper-case.
-                        onValueChange = { v ->
-                            val clean = v.text.filter { it.isDigit() || it.lowercaseChar() in 'a'..'f' }
-                            field = if (clean == v.text && clean.length <= 6) {
-                                v
-                            } else {
-                                val t = clean.take(6)
-                                TextFieldValue(t, selection = TextRange(t.length))
-                            }
-                            if (field.text.length == 6) {
-                                runCatching { Color(0xFF000000 or field.text.toLong(16)) }.getOrNull()?.let { c ->
-                                    color = c
-                                    val (h, i) = hueIntensityOf(c)
-                                    hue = h
-                                    intensity = i
-                                }
-                            }
-                        },
-                        visualTransformation = UppercaseTransformation,
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.titleSmall.copy(color = colors.onSurface),
-                        cursorBrush = SolidColor(colors.primary),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Characters,
-                            keyboardType = KeyboardType.Ascii,
-                            imeAction = ImeAction.Done,
-                            autoCorrectEnabled = false,
-                        ),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                val extreme = color.luminance() > 0.7f || color.luminance() < 0.02f
-                if (!typedValid || extreme) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        if (!typedValid) "Enter a 6-digit hex code." else "Very light or dark colors are softened so text stays readable.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 6.dp),
-                    )
-                }
-
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SecondaryButton("Cancel", onClick = onDismiss, modifier = Modifier.weight(1f), height = 44.dp)
                     PrimaryButton(
                         "Apply",
-                        onClick = { if (typedValid) onApply(color) },
+                        onClick = {
+                            draft.endSlide()
+                            draft.readField()
+                            if (draft.typedValid) onApply(one.color, if (two) other.color else null)
+                        },
                         modifier = Modifier.weight(1f),
                         height = 44.dp,
                     )
@@ -300,52 +336,179 @@ private fun HexColorDialog(initial: Color?, onDismiss: () -> Unit, onApply: (Col
     }
 }
 
-/** What the accent will look like: a main button, an icon button and a selected tag. */
+private val OneOrTwo = listOf(false, true)
+
+/**
+ * The colours side by side; tap a half to edit it. With one colour it fills the whole bar. The edge
+ * and the marker glide in the draw phase only.
+ */
 @Composable
-private fun ColorPreview(color: Color) {
+private fun ColorHalves(one: ColorDraft, other: ColorDraft, two: Boolean, onSecond: Boolean, onPick: (second: Boolean) -> Unit) {
+    val edge = animateFloatAsState(if (two) 0.5f else 1f, spring(stiffness = 500f), label = "edge")
+    val marker = animateFloatAsState(if (!two) 0.5f else if (onSecond) 0.75f else 0.25f, spring(stiffness = 500f), label = "marker")
+    Box(Modifier.fillMaxWidth().height(44.dp).clip(CircleShape)) {
+        Canvas(Modifier.matchParentSize()) {
+            val x = size.width * edge.value
+            drawRect(one.color)
+            if (x < size.width) drawRect(other.color, topLeft = Offset(x, 0f), size = Size(size.width - x, size.height))
+            thumb(Offset(size.width * marker.value, size.height / 2), 11.dp.toPx(), if (marker.value > edge.value) other.color else one.color)
+        }
+        if (two) {
+            Row(Modifier.matchParentSize()) {
+                Half("First color", !onSecond, Modifier.weight(1f)) { onPick(false) }
+                Half("Second color", onSecond, Modifier.weight(1f)) { onPick(true) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Half(label: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier
+            .fillMaxHeight()
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics {
+                contentDescription = label
+                selected = active
+            },
+    )
+}
+
+@Composable
+private fun ColorSliders(draft: ColorDraft) {
+    Column {
+        SliderLabel("Hue")
+        GradientSlider(
+            value = draft.hue / 360f,
+            brush = HueBrush,
+            thumb = draft.color,
+            label = "Hue",
+            onChange = { draft.slide(hue = it * 360f) },
+            onEnd = draft::endSlide,
+        )
+        Spacer(Modifier.height(14.dp))
+        SliderLabel("Intensity")
+        val hue = draft.hue
+        GradientSlider(
+            value = draft.intensity,
+            brush = remember(hue) { Brush.horizontalGradient(listOf(accentFrom(hue, 0f), accentFrom(hue, 1f))) },
+            thumb = draft.color,
+            label = "Intensity",
+            onChange = { draft.slide(intensity = it) },
+            onEnd = draft::endSlide,
+        )
+    }
+}
+
+private val HueBrush = Brush.horizontalGradient(List(13) { accentFrom(it * 30f, 1f) })
+
+/** The exact value: always in step with the sliders; typing a code moves them. */
+@Composable
+private fun HexField(draft: ColorDraft) {
     val colors = MaterialTheme.colorScheme
-    val onColor = if (color.luminance() > 0.5f) Color(0xFF1B1B1F) else Color.White
+    LaunchedEffect(draft) { snapshotFlow { draft.field.text.toString() }.collect { draft.readField() } }
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(colors.surfaceContainerHigh)
-            .padding(14.dp),
+            .height(44.dp)
+            .clip(CircleShape)
+            .background(frost.chip)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier
-                .height(40.dp)
-                .clip(CircleShape)
-                .background(color)
-                .padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Extract", style = MaterialTheme.typography.labelLarge, color = onColor)
+        Text("HEX", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        Spacer(Modifier.width(12.dp))
+        Text("#", style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant)
+        Spacer(Modifier.width(2.dp))
+        Box(Modifier.weight(1f)) {
+            if (draft.sliding) {
+                Text(hexOf(draft.color), style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+            }
+            HexInput(draft)
         }
-        Spacer(Modifier.width(10.dp))
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(color.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.Download, contentDescription = null, tint = color, modifier = Modifier.size(20.dp)) }
-        Spacer(Modifier.weight(1f))
-        Text(
-            "SPLIT",
-            style = MaterialTheme.typography.labelSmall,
-            color = color,
-            modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(color.copy(alpha = 0.14f))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
-        )
+    }
+}
+
+@Composable
+private fun HexInput(draft: ColorDraft) {
+    val colors = MaterialTheme.colorScheme
+    BasicTextField(
+        state = draft.field,
+        inputTransformation = HexOnly,
+        outputTransformation = ShowUppercase,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = MaterialTheme.typography.titleSmall.copy(color = colors.onSurface),
+        cursorBrush = SolidColor(colors.primary),
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Characters,
+            keyboardType = KeyboardType.Ascii,
+            imeAction = ImeAction.Done,
+            autoCorrectEnabled = false,
+        ),
+        modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = if (draft.sliding) 0f else 1f },
+    )
+}
+
+/** What the colour is for, or what is wrong with it. Always two lines high, so nothing below moves. */
+@Composable
+private fun ColorHint(draft: ColorDraft, two: Boolean, onSecond: Boolean) {
+    val hint by remember(draft, two, onSecond) {
+        derivedStateOf {
+            val light = draft.color.luminance()
+            when {
+                !draft.typedValid -> "Enter a 6-digit hex code."
+                light > 0.7f || light < 0.02f -> "Very light or dark colors are softened so text stays readable."
+                !two -> "Used across the whole app."
+                onSecond -> "Second color: size labels, switches and icons."
+                else -> "First color: the main glow and small text."
+            }
+        }
+    }
+    Text(
+        hint,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        minLines = 2,
+        maxLines = 2,
+        modifier = Modifier.padding(start = 6.dp),
+    )
+}
+
+/** What the colours will look like: the real controls, in the palette they make. */
+@Composable
+private fun ColorPreview(one: ColorDraft, other: ColorDraft?) {
+    val dark = frost.dark
+    val first = one.color
+    val second = other?.color
+    CompositionLocalProvider(LocalFrost provides remember(first, second, dark) { frostPalette(dark, pureBlack = false, first, second) }) {
+        PreviewControls()
+    }
+}
+
+@Composable
+private fun PreviewControls() {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(FrostShapes.Row)
+            .frostBackdrop(frost, RoomLight.Apps)
+            .frostPanel(frost, FrostShapes.Row)
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InkButton("Extract", onClick = {}, Modifier.clearAndSetSemantics {}, icon = Line.Save, height = 42.dp)
+        AccentChip("24 MB")
+        FrostText("Split", style = FrostType.Label, color = frost.link)
     }
 }
 
 @Composable
 private fun SliderLabel(text: String) {
     Text(
-        text.uppercase(),
-        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
+        text,
+        style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
     )
@@ -356,9 +519,9 @@ private fun SliderLabel(text: String) {
  * Canvas (no child layouts), and only while the dialog is open.
  */
 @Composable
-private fun GradientSlider(value: Float, brush: Brush, thumb: Color, label: String, onChange: (Float) -> Unit) {
-    val ring = Color.White
+private fun GradientSlider(value: Float, brush: Brush, thumb: Color, label: String, onChange: (Float) -> Unit, onEnd: () -> Unit) {
     val currentOnChange by rememberUpdatedState(onChange)
+    val currentOnEnd by rememberUpdatedState(onEnd)
     Canvas(
         Modifier
             .fillMaxWidth()
@@ -371,9 +534,13 @@ private fun GradientSlider(value: Float, brush: Brush, thumb: Color, label: Stri
                     val down = awaitFirstDown()
                     emit(down.position.x)
                     down.consume()
-                    drag(down.id) { change ->
-                        emit(change.position.x)
-                        change.consume()
+                    try {
+                        drag(down.id) { change ->
+                            emit(change.position.x)
+                            change.consume()
+                        }
+                    } finally {
+                        currentOnEnd() // also when the drag is cancelled
                     }
                 }
             },
@@ -381,9 +548,13 @@ private fun GradientSlider(value: Float, brush: Brush, thumb: Color, label: Stri
         val r = size.height / 2f
         drawRoundRect(brush, cornerRadius = CornerRadius(r, r))
         val cx = r + value.coerceIn(0f, 1f) * (size.width - 2 * r)
-        val c = Offset(cx, r)
-        drawCircle(Color.Black.copy(alpha = 0.18f), radius = r + 1.dp.toPx(), center = c + Offset(0f, 1.dp.toPx()))
-        drawCircle(ring, radius = r, center = c)
-        drawCircle(thumb, radius = r - 3.5.dp.toPx(), center = c)
+        thumb(Offset(cx, r), r, thumb)
     }
+}
+
+/** A white ring filled with [color]. */
+private fun DrawScope.thumb(center: Offset, radius: Float, color: Color) {
+    drawCircle(Color.Black.copy(alpha = 0.18f), radius = radius + 1.dp.toPx(), center = center + Offset(0f, 1.dp.toPx()))
+    drawCircle(Color.White, radius = radius, center = center)
+    drawCircle(color, radius = radius - 3.5.dp.toPx(), center = center)
 }

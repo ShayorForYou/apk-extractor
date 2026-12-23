@@ -35,14 +35,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,12 +77,16 @@ import com.shayor.apkextractor.ui.components.CellDivider
 import com.shayor.apkextractor.ui.components.IconTile
 import com.shayor.apkextractor.ui.components.InsetGroup
 import com.shayor.apkextractor.ui.components.IosSheet
+import com.shayor.apkextractor.ui.components.LineIcons
 import com.shayor.apkextractor.ui.components.PrimaryButton
 import com.shayor.apkextractor.ui.components.SecondaryButton
 import com.shayor.apkextractor.ui.components.rememberFileSize
 import com.shayor.apkextractor.ui.components.rememberIosSheetState
+import com.shayor.apkextractor.ui.theme.FrostShapes
+import com.shayor.apkextractor.ui.theme.frost
 import com.shayor.apkextractor.ui.theme.iosColors
 import kotlinx.coroutines.launch
+
 
 // -------------------------------------------------------------------------------------------------
 // Clear History
@@ -126,9 +125,9 @@ fun ClearHistorySheet(
                 .padding(top = 14.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            IconTile(Icons.Rounded.Delete, p.red, size = 56.dp)
+            IconTile(LineIcons.Trash, p.red, size = 56.dp)
             Spacer(Modifier.height(16.dp))
-            Text("Clear History?", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Text("Clear history?", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             Text(
                 buildString {
@@ -142,15 +141,15 @@ fun ClearHistorySheet(
             )
             Spacer(Modifier.height(24.dp))
             PrimaryButton(
-                if (count == 1) "Delete File" else "Delete $count Files",
+                if (count == 1) "Delete file" else "Delete $count files",
                 onClick = { close(onDelete) },
                 color = p.red,
-                icon = Icons.Rounded.Delete,
+                icon = LineIcons.Trash,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
             SecondaryButton(
-                "Keep Files, Clear List",
+                "Keep files, clear list",
                 onClick = { close(onKeepFiles) },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -247,7 +246,7 @@ private fun OfferContent(offer: MoveState.Offer, onMove: () -> Unit, onKeep: () 
     val size = rememberFileSize(offer.bytes)
     FolderTransfer(from = offer.from, to = offer.to, moving = false)
     Spacer(Modifier.height(20.dp))
-    Text("Move Your Saved Files?", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+    Text("Move your saved files?", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
     Spacer(Modifier.height(6.dp))
     Text(
         buildString {
@@ -264,12 +263,12 @@ private fun OfferContent(offer: MoveState.Offer, onMove: () -> Unit, onKeep: () 
     )
     Spacer(Modifier.height(24.dp))
     PrimaryButton(
-        if (count == 1) "Move File" else "Move $count Files",
+        if (count == 1) "Move file" else "Move $count files",
         onClick = onMove,
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(10.dp))
-    SecondaryButton("Keep Them There", onClick = onKeep, modifier = Modifier.fillMaxWidth())
+    SecondaryButton("Keep them there", onClick = onKeep, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(14.dp))
     Text(
         "History keeps track of your files either way.",
@@ -287,13 +286,13 @@ private fun MovingContent(state: MoveState.Moving, onCancel: () -> Unit) {
     FolderTransfer(from = state.from, to = state.to, moving = !finished)
     Spacer(Modifier.height(20.dp))
     Text(
-        if (finished) "Finishing Up" else "Moving Files",
+        if (finished) "Finishing up" else "Moving files",
         style = MaterialTheme.typography.headlineSmall,
         textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(6.dp))
     Text(
-        if (finished) "All files are in place" else "${state.index + 1} of ${state.total}  ·  ${state.currentFile}",
+        if (finished) "All files are in place" else "${state.index + 1} of ${state.total} · ${state.currentFile}",
         style = MaterialTheme.typography.bodyMedium,
         color = p.secondaryLabel,
         textAlign = TextAlign.Center,
@@ -338,14 +337,14 @@ private fun DoneContent(state: MoveState.Done, onDone: () -> Unit) {
             Modifier
                 .padding(top = 8.dp)
                 .size(64.dp)
-                .clip(CircleShape)
-                .background(if (ok) p.green else p.red),
+                .clip(FrostShapes.Row)
+                .background(if (ok) frost.accent else p.red),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                if (ok) Icons.Rounded.Check else Icons.Rounded.ErrorOutline,
+                if (ok) LineIcons.Check else LineIcons.Alert,
                 contentDescription = null,
-                tint = Color.White,
+                tint = if (ok) frost.onAccent else Color.White,
                 modifier = Modifier.size(34.dp),
             )
         }
@@ -353,10 +352,10 @@ private fun DoneContent(state: MoveState.Done, onDone: () -> Unit) {
     Spacer(Modifier.height(16.dp))
     Text(
         when {
-            state.cancelled -> "Move Stopped"
-            state.moved == 0 && state.failed.isNotEmpty() -> "Couldn't Move Files"
-            state.moved == 1 -> "1 File Moved"
-            else -> "${state.moved} Files Moved"
+            state.cancelled -> "Move stopped"
+            state.moved == 0 && state.failed.isNotEmpty() -> "Couldn't move files"
+            state.moved == 1 -> "1 file moved"
+            else -> "${state.moved} files moved"
         },
         style = MaterialTheme.typography.headlineSmall,
         textAlign = TextAlign.Center,
@@ -399,9 +398,9 @@ private fun DoneContent(state: MoveState.Done, onDone: () -> Unit) {
 @Composable
 private fun FolderTransfer(from: String, to: String, moving: Boolean) {
     val p = iosColors
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = frost.accentLine
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        FolderLabel(from, Icons.Rounded.FolderOpen, p.gray, Modifier.weight(1f))
+        FolderLabel(from, LineIcons.Folder, p.secondaryLabel, Modifier.weight(1f))
         Box(
             Modifier
                 .padding(top = 14.dp)
@@ -423,7 +422,7 @@ private fun FolderTransfer(from: String, to: String, moving: Boolean) {
             if (!moving) {
                 // Which way the files go.
                 Icon(
-                    Icons.AutoMirrored.Rounded.ArrowForward,
+                    LineIcons.Forward,
                     contentDescription = null,
                     tint = accent,
                     modifier = Modifier
@@ -440,7 +439,7 @@ private fun FolderTransfer(from: String, to: String, moving: Boolean) {
                     label = "t",
                 )
                 Icon(
-                    Icons.Rounded.InsertDriveFile,
+                    LineIcons.File,
                     contentDescription = null,
                     tint = accent,
                     modifier = Modifier
@@ -454,7 +453,7 @@ private fun FolderTransfer(from: String, to: String, moving: Boolean) {
                 )
             }
         }
-        FolderLabel(to, Icons.Rounded.Folder, accent, Modifier.weight(1f))
+        FolderLabel(to, LineIcons.Folder, accent, Modifier.weight(1f))
     }
 }
 
@@ -478,7 +477,7 @@ private fun FolderLabel(name: String, icon: ImageVector, color: Color, modifier:
 @Composable
 private fun ProgressBar(progress: State<Float>) {
     val p = iosColors
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = frost.accentLine
     Box(
         Modifier
             .fillMaxWidth()

@@ -1,5 +1,7 @@
 package com.shayor.apkextractor.ui.components
 
+import com.shayor.apkextractor.ui.theme.FrostType
+import com.shayor.apkextractor.ui.theme.frost
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -10,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -25,13 +28,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -50,7 +49,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
@@ -67,7 +65,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.shayor.apkextractor.ui.theme.iosColors
 import kotlinx.coroutines.flow.first
 import kotlin.math.hypot
 
@@ -84,7 +81,7 @@ private val DockGap = 10.dp
  */
 @Composable
 fun SearchDock(
-    /** False hides the search button (tabs other than Apps); the tab bar takes the full width. */
+    /** False hides the search button (tabs without a list to search); the tab bar takes the full width. */
     searchAvailable: Boolean,
     open: Boolean,
     query: String,
@@ -120,8 +117,7 @@ fun SearchDock(
         }
     }
 
-    val p = iosColors
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = frost.accentLine
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).height(Chrome.TabBarHeight)) {
             if (showTabs) {
@@ -192,7 +188,7 @@ fun SearchDock(
         ) {
             Row {
                 Spacer(Modifier.width(DockGap))
-                SearchButton(open, placeholder, { reveal.value }, onClick = { if (open) onCancel() else onOpen() }, tint = p.label, accent = accent)
+                SearchButton(open, placeholder, { reveal.value }, onClick = { if (open) onCancel() else onOpen() })
             }
         }
     }
@@ -211,23 +207,20 @@ private fun Density.waveRadius(size: Size, t: Float): Float {
 
 /** The round glass button: a magnifier that turns into a cancel cross as search opens. */
 @Composable
-private fun SearchButton(open: Boolean, label: String, progress: () -> Float, onClick: () -> Unit, tint: Color, accent: Color) {
+private fun SearchButton(open: Boolean, label: String, progress: () -> Float, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     Box(
         Modifier
             .size(Chrome.TabBarHeight)
             .pressScale(source, 0.88f)
-            .glass(CircleShape)
+            .frostBar(CircleShape)
             .clickable(source, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = if (open) "Cancel search" else label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            Icons.Rounded.Search,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier
-                .size(26.dp)
+        Glyph(
+            Line.Search,
+            Modifier
                 .graphicsLayer {
                     val t = progress()
                     alpha = (1f - t * 1.6f).coerceIn(0f, 1f)
@@ -235,13 +228,12 @@ private fun SearchButton(open: Boolean, label: String, progress: () -> Float, on
                     scaleX = 1f - 0.4f * t
                     scaleY = 1f - 0.4f * t
                 },
+            size = 24.dp,
+            weight = 1.5.dp,
         )
-        Icon(
-            Icons.Rounded.Close,
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier
-                .size(26.dp)
+        Glyph(
+            Line.Close,
+            Modifier
                 .graphicsLayer {
                     val t = progress()
                     alpha = ((t - 0.35f) / 0.65f).coerceIn(0f, 1f)
@@ -249,6 +241,8 @@ private fun SearchButton(open: Boolean, label: String, progress: () -> Float, on
                     scaleX = 0.6f + 0.4f * t
                     scaleY = 0.6f + 0.4f * t
                 },
+            size = 24.dp,
+            weight = 1.5.dp,
         )
     }
 }
@@ -256,43 +250,46 @@ private fun SearchButton(open: Boolean, label: String, progress: () -> Float, on
 /** The search field itself: a glass capsule the height of the tab bar. */
 @Composable
 private fun SearchCapsule(query: String, onQueryChange: (String) -> Unit, placeholder: String, focus: FocusRequester) {
-    val p = iosColors
+    val p = frost
     val focusManager = LocalFocusManager.current
     Row(
         Modifier
             .fillMaxSize()
-            .glass(CircleShape)
+            .frostBar(CircleShape)
             .padding(start = 20.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Glyph(Line.Search, size = 20.dp, color = p.muted)
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
-                Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = p.secondaryLabel, maxLines = 1)
+                FrostText(placeholder, color = p.muted)
             }
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = p.label),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                textStyle = FrostType.Body.copy(color = p.ink),
+                cursorBrush = SolidColor(p.ink),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
                 keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = placeholder },
             )
         }
         AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-            Icon(
-                Icons.Rounded.Cancel,
-                contentDescription = "Clear search",
-                tint = p.tertiaryLabel,
-                modifier = Modifier
-                    .size(34.dp)
+            // A filled dot, so it doesn't read as a second Cancel next to the round button.
+            Box(
+                Modifier
+                    .size(44.dp)
                     .clip(CircleShape)
                     .clickable(role = Role.Button) { onQueryChange("") }
-                    .padding(6.dp),
-            )
+                    .semantics { contentDescription = "Clear search" },
+                Alignment.Center,
+            ) {
+                Box(Modifier.size(20.dp).background(p.muted, CircleShape), Alignment.Center) {
+                    Glyph(Line.Close, size = 13.dp, color = p.base[1], weight = 1.6.dp)
+                }
+            }
         }
     }
 }

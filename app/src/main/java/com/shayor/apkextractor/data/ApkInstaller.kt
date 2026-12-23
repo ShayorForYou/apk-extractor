@@ -9,7 +9,6 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -20,7 +19,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -308,7 +306,7 @@ class ApkInstaller(private val context: Context) {
         app.publicSourceDir = file.path
         val label = runCatching { app.loadLabel(pm).toString() }.getOrNull()?.ifBlank { null } ?: base.packageName
         val icon = runCatching {
-            app.loadIcon(pm).toBitmap(iconPx, iconPx, Bitmap.Config.ARGB_8888).asImageBitmap()
+            AppIcons.unmasked(app.loadIcon(pm), iconPx).asImageBitmap()
         }.getOrNull()
 
         return withInstalledState(

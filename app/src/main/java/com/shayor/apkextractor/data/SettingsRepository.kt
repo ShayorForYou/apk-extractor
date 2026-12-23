@@ -37,6 +37,7 @@ class SettingsRepository private constructor(context: Context) {
         sortAscending = prefs.getBoolean(K_ASC, true),
         showTips = prefs.getBoolean(K_TIPS, true),
         accent = if (prefs.contains(K_ACCENT)) prefs.getInt(K_ACCENT, 0) else null,
+        accentSecond = if (prefs.contains(K_ACCENT_SECOND)) prefs.getInt(K_ACCENT_SECOND, 0) else null,
         autoUpdateCheck = prefs.getBoolean(K_AUTO_UPDATE, true),
         saveBeforeUninstall = prefs.getBoolean(K_SAVE_FIRST, true),
     )
@@ -57,6 +58,7 @@ class SettingsRepository private constructor(context: Context) {
         putBoolean(K_AUTO_UPDATE, s.autoUpdateCheck)
         putBoolean(K_SAVE_FIRST, s.saveBeforeUninstall)
         if (s.accent != null) putInt(K_ACCENT, s.accent) else remove(K_ACCENT)
+        if (s.accentSecond != null) putInt(K_ACCENT_SECOND, s.accentSecond) else remove(K_ACCENT_SECOND)
     }
 
     companion object {
@@ -77,6 +79,7 @@ class SettingsRepository private constructor(context: Context) {
         private const val K_ASC = "sort_asc"
         private const val K_TIPS = "show_tips"
         private const val K_ACCENT = "accent"
+        private const val K_ACCENT_SECOND = "accent_second"
         private const val K_AUTO_UPDATE = "auto_update_check"
         private const val K_SAVE_FIRST = "save_before_uninstall"
 

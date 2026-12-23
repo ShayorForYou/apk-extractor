@@ -1,40 +1,16 @@
 package com.shayor.apkextractor.ui.components
 
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import com.shayor.apkextractor.ui.theme.JakartaSans
-import androidx.compose.foundation.border
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.unit.DpOffset
-import androidx.compose.material.icons.rounded.Android
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.selected
-import com.shayor.apkextractor.data.SplitMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -43,74 +19,81 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
-import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.shayor.apkextractor.ui.theme.LocalCellColor
+import com.shayor.apkextractor.data.SplitMode
+import com.shayor.apkextractor.ui.theme.FrostShapes
+import com.shayor.apkextractor.ui.theme.FrostType
+import com.shayor.apkextractor.ui.theme.Squircle
+import com.shayor.apkextractor.ui.theme.frost
 import com.shayor.apkextractor.ui.theme.iosColors
 import kotlin.math.ceil
+
 
 // -------------------------------------------------------------------------------------------------
 // Switch
 // -------------------------------------------------------------------------------------------------
 
 /**
- * The iOS switch: a green capsule with a white knob that glides across on a spring and stretches
- * while pressed. With [onCheckedChange] null it is display-only (the whole row toggles instead).
+ * A switch: the track turns to ink and the knob to the accent as it glides across on a spring. It
+ * stretches while pressed. With [onCheckedChange] null it is display-only (the whole row toggles instead).
  */
 @Composable
 fun IosSwitch(
@@ -130,8 +113,9 @@ fun IosSwitch(
         label = "switch",
     )
     val stretch by animateFloatAsState(if (pressed) 1f else 0f, spring(stiffness = 900f), label = "knob")
-    val offTrack = if (p.dark) Color(0x2EFFFFFF) else Color(0x241C2433)
-    val on = MaterialTheme.colorScheme.primary
+    val offTrack = p.fill
+    val on = p.label
+    val knobOn = frost.accentOnInk
     Box(
         modifier
             .size(46.dp, 28.dp)
@@ -166,7 +150,7 @@ fun IosSwitch(
                     size = Size(w, d),
                     cornerRadius = CornerRadius(d / 2),
                 )
-                drawRoundRect(Color.White, topLeft = Offset(x, pad), size = Size(w, d), cornerRadius = CornerRadius(d / 2))
+                drawRoundRect(lerp(Color.White, knobOn, t), topLeft = Offset(x, pad), size = Size(w, d), cornerRadius = CornerRadius(d / 2))
             },
     )
 }
@@ -221,85 +205,13 @@ fun ActivityIndicator(
 // Inset grouped lists
 // -------------------------------------------------------------------------------------------------
 
-val GroupRadius = 20.dp
-val GroupShape = RoundedCornerShape(GroupRadius)
-
-/** Row background: white / #1C1C1E, or one step lighter inside a sheet. */
-@Composable
-fun cellColor(): Color = LocalCellColor.current.takeOrElse { iosColors.cell }
-
-/** Shape of one row of a group drawn item by item (in a lazy list): round only the outer corners. */
-fun groupItemShape(first: Boolean, last: Boolean): Shape = when {
-    first && last -> GroupShape
-    first -> GroupTopShape
-    last -> GroupBottomShape
-    else -> RectangleShape // clipped as a plain rectangle, which is all but free
-}
-
-private val GroupTopShape = RoundedCornerShape(topStart = GroupRadius, topEnd = GroupRadius)
-private val GroupBottomShape = RoundedCornerShape(bottomStart = GroupRadius, bottomEnd = GroupRadius)
-
-/** An inset grouped section: rounded rows on the grouped background. */
+/** Rows sharing one glass panel, in a sheet. */
 @Composable
 fun InsetGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(GroupShape)
-            .background(cellColor())
-            .border(1.dp, iosColors.separator, GroupShape),
-        content = content,
-    )
+    Column(modifier.fillMaxWidth().frostPanel(frost, FrostShapes.Row, 1.3f).clip(FrostShapes.Row), content = content)
 }
 
-/**
- * The hairline edge of a group drawn row by row (in a lazy list): the sides of every row, plus the
- * rounded top of the first and bottom of the last, so the rows read as one outlined card.
- */
-fun Modifier.groupEdge(first: Boolean, last: Boolean, color: Color, radius: Dp = GroupRadius): Modifier =
-    if (!first && !last) sideEdges(color) else roundedEdge(first, last, color, radius)
-
-/** Rows in the middle of a group (nearly all of them): two thin rectangles, no path to rasterize. */
-private fun Modifier.sideEdges(color: Color): Modifier = drawWithContent {
-    drawContent()
-    val side = Size(1.dp.toPx(), size.height)
-    drawRect(color, size = side)
-    drawRect(color, topLeft = Offset(size.width - side.width, 0f), size = side)
-}
-
-private fun Modifier.roundedEdge(first: Boolean, last: Boolean, color: Color, radius: Dp): Modifier =
-    drawWithCache {
-        val stroke = 1.dp.toPx()
-        val h = stroke / 2
-        val r = radius.toPx().coerceAtMost(size.height / 2)
-        val k = (r - h) * 2
-        val w = size.width
-        val ht = size.height
-        val path = Path().apply {
-            if (first) moveTo(h, r) else moveTo(h, 0f)
-            lineTo(h, if (last) ht - r else ht)
-            if (last) {
-                arcTo(Rect(h, ht - h - k, h + k, ht - h), 180f, -90f, false)
-                lineTo(w - r, ht - h)
-                arcTo(Rect(w - h - k, ht - h - k, w - h, ht - h), 90f, -90f, false)
-            } else {
-                moveTo(w - h, ht)
-            }
-            lineTo(w - h, if (first) r else 0f)
-            if (first) {
-                arcTo(Rect(w - h - k, h, w - h, h + k), 0f, -90f, false)
-                lineTo(r, h)
-                arcTo(Rect(h, h, h + k, h + k), 270f, -90f, false)
-            }
-        }
-        val style = Stroke(stroke)
-        onDrawWithContent {
-            drawContent()
-            drawPath(path, color, style = style)
-        }
-    }
-
-/** Small uppercase caption above a group. */
+/** Caption above a group. */
 @Composable
 fun SectionHeader(
     text: String,
@@ -314,9 +226,9 @@ fun SectionHeader(
         verticalAlignment = Alignment.Bottom,
     ) {
         Text(
-            text.uppercase(),
-            style = SectionLabelStyle,
-            color = iosColors.tertiaryLabel,
+            text,
+            style = FrostType.Label,
+            color = iosColors.secondaryLabel,
             modifier = Modifier.weight(1f),
         )
         trailing?.invoke()
@@ -334,15 +246,6 @@ fun SectionFooter(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Section caption: small, semibold, widely tracked caps. */
-val SectionLabelStyle = TextStyle(
-    fontFamily = JakartaSans,
-    fontSize = 10.5.sp,
-    lineHeight = 14.sp,
-    fontWeight = FontWeight.SemiBold,
-    letterSpacing = 1.7.sp,
-)
-
 /** Hairline between rows, inset from the leading edge as on iOS. */
 @Composable
 fun CellDivider(start: Dp = 16.dp) {
@@ -355,94 +258,12 @@ fun CellDivider(start: Dp = 16.dp) {
     )
 }
 
-/** iOS Settings-style icon: a white glyph on a small coloured rounded square. */
+/** An icon on a white tile. */
 @Composable
-fun IconTile(icon: ImageVector, color: Color, modifier: Modifier = Modifier, size: Dp = 30.dp) {
-    Box(
-        modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * 0.3f))
-            .background(color.copy(alpha = if (iosColors.dark) 0.18f else 0.12f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(size * 0.58f))
-    }
-}
-
-@Composable
-fun Chevron(modifier: Modifier = Modifier) {
-    Icon(
-        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-        contentDescription = null,
-        tint = iosColors.tertiaryLabel,
-        modifier = modifier.size(22.dp),
-    )
-}
-
-/**
- * A row of an inset grouped list: optional leading icon, title (and subtitle), a value on the right
- * in secondary grey, then a chevron when it opens something.
- */
-@Composable
-fun Cell(
-    title: String,
-    modifier: Modifier = Modifier,
-    icon: (@Composable () -> Unit)? = null,
-    subtitle: String? = null,
-    value: String? = null,
-    onClick: (() -> Unit)? = null,
-    enabled: Boolean = true,
-    chevron: Boolean = onClick != null,
-    titleColor: Color = iosColors.label,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    val p = iosColors
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
-            .padding(start = 16.dp, end = if (chevron) 10.dp else 16.dp, top = 9.dp, bottom = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            icon()
-            Spacer(Modifier.width(14.dp))
-        }
-        // With a value, the title keeps its natural width and the value takes the rest (right-aligned).
-        Column(if (value == null) Modifier.weight(1f) else Modifier.widthIn(max = 220.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.secondaryLabel,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (value != null) {
-            Spacer(Modifier.width(12.dp))
-            Text(
-                value,
-                style = MaterialTheme.typography.bodyLarge,
-                color = p.secondaryLabel,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        if (trailing != null) {
-            Spacer(Modifier.width(10.dp))
-            trailing()
-        }
-        if (chevron) {
-            Spacer(Modifier.width(2.dp))
-            Chevron()
-        }
+fun IconTile(icon: ImageVector, color: Color, modifier: Modifier = Modifier, size: Dp = 34.dp) {
+    val shape = remember(size) { Squircle(size * 0.35f) }
+    Box(modifier.size(size).frostTile(frost, shape, lift = 8.dp), Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(size * 0.54f))
     }
 }
 
@@ -542,8 +363,7 @@ private val DismissVelocity = 1100.dp // per second
 private val sheetHeights = java.util.WeakHashMap<SheetState, FloatArray>()
 
 /**
- * An iOS sheet: large rounded top corners, a grabber, the grouped background, and rows one step
- * lighter so groups stand out. Never taller than ~90% of the screen, so it reads as a sheet.
+ * A sheet: a floating panel with a grabber, lit like a page. Never taller than ~90% of the screen, so it reads as a sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -567,10 +387,8 @@ fun IosSheet(
             SheetTopGap.roundToPx() - GrabberHeight.roundToPx() - SheetInset.roundToPx()
         minOf(room, (windowHeight * 0.9f).toInt()).coerceAtLeast(0).toDp()
     }
-    val rim = remember(p) { Brush.verticalGradient(listOf(p.glassRimTop, p.glassRimBottom)) }
-    // Liquid Glass sheet: a panel that floats inset from the edges of the screen, rounded all round
-    // like the display's own corners, with light catching its rim. No live blur: the sheet sits
-    // over a scrim in its own window, so a solid material looks the same and costs nothing.
+    // The sheet floats inset from the edges of the screen, with the same lights inside it as a page.
+    // No live blur: it sits over a scrim in its own window, so this looks the same and costs nothing.
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -584,7 +402,7 @@ fun IosSheet(
         // sheet's offset is what made it bounce.
         contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
     ) {
-        CompositionLocalProvider(LocalCellColor provides p.elevatedCell) {
+        run {
             Column(
                 Modifier
                     .padding(horizontal = SheetInset)
@@ -595,8 +413,8 @@ fun IosSheet(
                         Shadow(radius = 30.dp, color = Color.Black, offset = DpOffset(0.dp, 10.dp), alpha = if (p.dark) 0.5f else 0.16f),
                     )
                     .clip(SheetShape)
-                    .background(p.sheet)
-                    .border(0.8.dp, rim, SheetShape)
+                    .frostBackdrop(frost, RoomLight.Sheet)
+                    .frostPanel(frost, SheetShape, 0.6f)
                     .heightIn(max = maxHeight)
                     .onSizeChanged { sheetHeights[sheetState]?.set(0, it.height.toFloat()) },
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -616,7 +434,7 @@ private val GrabberHeight = 15.dp
 
 /** Gap between a floating sheet and the screen edges, and its corner radius. */
 private val SheetInset = 8.dp
-private val SheetShape = RoundedCornerShape(32.dp)
+private val SheetShape = Squircle(32.dp)
 
 @Composable
 private fun Grabber() {
@@ -648,32 +466,16 @@ fun SheetHeader(title: String, onClose: (() -> Unit)?, modifier: Modifier = Modi
     }
 }
 
-/** The grey round "×" that closes iOS sheets and cards. */
+/** The small "×" that closes a sheet: a 34dp white tile. */
 @Composable
-fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, description: String = "Close") {
-    val p = iosColors
-    val source = remember { MutableInteractionSource() }
-    Box(
-        modifier
-            .size(30.dp)
-            .pressScale(source, 0.88f)
-            .clip(CircleShape)
-            .background(p.tertiaryFill)
-            .clickable(source, indication = null, role = Role.Button, onClickLabel = description, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Rounded.Close, contentDescription = description, tint = p.secondaryLabel, modifier = Modifier.size(17.dp))
-    }
-}
+fun CloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, description: String = "Close") =
+    TonalIconButton(LineIcons.Close, description, onClick, modifier, size = 34.dp)
 
 // -------------------------------------------------------------------------------------------------
 // Pull-down menus
 // -------------------------------------------------------------------------------------------------
 
-/**
- * An iOS pull-down menu: a rounded, softly raised panel with an optional small title, rows with a
- * leading checkmark column and a trailing symbol, and an optional footnote.
- */
+/** A pull-down menu: a solid, softly raised panel with an optional small title and footnote. */
 @Composable
 fun IosMenu(
     expanded: Boolean,
@@ -681,45 +483,30 @@ fun IosMenu(
     modifier: Modifier = Modifier,
     title: String? = null,
     footer: String? = null,
-    width: Dp = 264.dp,
+    width: Dp = 270.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val p = iosColors
+    val p = frost
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        // The app's card colour (one step up in dark mode, so it lifts off the list) with the
-        // hairline every card has.
-        shape = RoundedCornerShape(20.dp),
-        containerColor = if (p.dark) p.elevatedCell else p.cell,
+        shape = FrostShapes.Row,
+        containerColor = iosColors.elevatedCell,
         shadowElevation = 14.dp,
-        border = BorderStroke(1.dp, p.separator),
-        modifier = modifier.width(width),
+        border = BorderStroke(1.dp, p.ink.copy(alpha = 0.06f)),
+        modifier = modifier.width(width).padding(horizontal = 6.dp),
     ) {
         if (title != null) {
-            Text(
-                title.uppercase(),
-                style = SectionLabelStyle,
-                color = p.tertiaryLabel,
-                modifier = Modifier.padding(start = 18.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
-            )
+            FrostText(title, Modifier.padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 6.dp), FrostType.Label, p.muted)
         }
         content()
         if (footer != null) {
-            Text(
-                footer,
-                style = MaterialTheme.typography.bodySmall,
-                color = p.tertiaryLabel,
-                modifier = Modifier.padding(start = 18.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
-            )
+            FrostText(footer, Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 4.dp), FrostType.Meta, p.muted, maxLines = 3)
         }
     }
 }
 
-/**
- * A row of an [IosMenu]. [checked] draws the leading checkmark (iOS marks the current choice that
- * way); [divider] draws the hairline above the row.
- */
+/** A row of an [IosMenu]. The current choice ([checked]) turns to ink. */
 @Composable
 fun IosMenuItem(
     title: String,
@@ -727,47 +514,26 @@ fun IosMenuItem(
     icon: ImageVector? = null,
     subtitle: String? = null,
     checked: Boolean = false,
-    checkColumn: Boolean = true,
-    divider: Boolean = true,
-    tint: Color = iosColors.label,
 ) {
-    val p = iosColors
-    val accent = MaterialTheme.colorScheme.primary
-    // Icons stay quiet (muted) unless the row is the current choice or has its own colour.
-    val iconTint = when {
-        checked -> accent
-        tint == p.label -> p.tertiaryLabel
-        else -> tint
-    }
-    if (divider) {
-        Box(
-            Modifier
-                .padding(start = if (checkColumn) 46.dp else 16.dp)
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(p.separator),
-        )
-    }
+    val p = frost
     Row(
         Modifier
             .fillMaxWidth()
+            .clip(FrostShapes.Tile)
+            .then(if (checked) Modifier.background(p.ink) else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { if (checkColumn) selected = checked }
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .semantics { selected = checked }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (checkColumn) {
-            Box(Modifier.width(30.dp)) {
-                if (checked) Icon(Icons.Rounded.Check, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-            }
-        }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = tint)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = p.secondaryLabel)
+            FrostText(title, color = if (checked) p.onInk else p.ink)
+            if (subtitle != null) FrostText(subtitle, style = FrostType.Meta, color = if (checked) p.onInk.copy(alpha = 0.7f) else p.muted)
         }
         if (icon != null) {
             Spacer(Modifier.width(10.dp))
-            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(19.dp))
+            Icon(icon, contentDescription = null, tint = if (checked) p.accentOnInk else p.ink, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -787,7 +553,7 @@ fun ShareButton(
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         TonalIconButton(
-            Icons.Rounded.Share,
+            LineIcons.Share,
             description,
             onClick = { if (hasSplit) open = true else onShare(null) },
             size = size,
@@ -795,7 +561,7 @@ fun ShareButton(
         SplitFormatMenu(
             open,
             onDismiss = { open = false },
-            title = "Share Split Apps As",
+            title = "Share split apps as",
             onPick = { mode ->
                 open = false
                 onShare(mode)
@@ -826,19 +592,16 @@ fun SplitFormatMenu(
         IosMenuItem(
             "Single APK",
             onClick = { onPick(SplitMode.MERGE) },
-            icon = Icons.Rounded.Android,
+            icon = LineIcons.Box,
             subtitle = "One file that installs anywhere",
             checked = default == SplitMode.MERGE,
-            checkColumn = default != null,
-            divider = false,
         )
         IosMenuItem(
-            "APKS Bundle",
+            "APKS bundle",
             onClick = { onPick(SplitMode.BUNDLE) },
-            icon = Icons.Rounded.Layers,
+            icon = LineIcons.Layers,
             subtitle = "Original parts and signature",
             checked = default == SplitMode.BUNDLE,
-            checkColumn = default != null,
         )
     }
 }

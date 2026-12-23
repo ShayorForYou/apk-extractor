@@ -28,7 +28,7 @@ Extract, back up, share and install Android apps. Save any installed app as an A
 
 **Back up automatically**
 - Turn on auto-backup for an app and every new version is saved when it updates, even while APK Extractor is closed. Split apps are backed up in the format you chose for them.
-- Settings → Auto-Backup lists every app you back up, with its format and when it was last saved. Apps with auto-backup on show a small green arrow in the app list.
+- Settings → Auto-Backup lists every app you back up, with its format and when it was last saved. Apps with auto-backup on show a small refresh arrow in the app list.
 - History groups saved files by app and keeps older versions, so you can share or reinstall a previous version at any time. Search it by app, package, version or file name.
 - Saving the same version twice replaces the old copy instead of piling up duplicates. Deleting a file or clearing History can be undone for a few seconds.
 
@@ -40,7 +40,7 @@ Extract, back up, share and install Android apps. Save any installed app as an A
 - Warns before installing over an app signed with a different key or a newer version, and explains when a copy in Secure Folder, Dual Messenger or another user is in the way.
 
 **Uninstall**
-- Uninstall an app from its details, or several at once from the selection toolbar.
+- Uninstall an app from its details, where the sheet itself turns into the question, or several at once from the selection toolbar.
 - A copy is saved to History first, unless that version is already there, so you can reinstall the app later (without its data). Turn this off with Settings → Save before uninstalling.
 - System apps that were updated can go back to their factory version. Apps Android can't remove don't offer it.
 
@@ -54,8 +54,8 @@ Extract, back up, share and install Android apps. Save any installed app as an A
 - App details show the version code, supported Android versions, install source and signing certificate (SHA-256).
 
 **Make it yours**
-- A clean, calm design: the Plus Jakarta Sans typeface, flat cards with fine hairline edges, see-through glass bars, a floating tab bar and smooth spring animations that cost almost no battery.
-- Light, dark and pure black themes, nine accent colours or any colour from the built-in picker.
+- A frosted-glass design: the Outfit typeface, translucent panels over soft coloured light, a floating tab bar and smooth animations that cost almost no battery.
+- Light, dark and pure black themes, five two-colour accents, or your own from one or two colours in the built-in picker.
 - Saves to `Download/APK Extractor` or any folder you choose. When you change the folder in Settings, you can move your existing saved files there too. Moves can be stopped part way, and files that can't move stay where they were.
 - Long-press the app icon for shortcuts: **Install APK** and **Back up apps**.
 
@@ -88,12 +88,12 @@ Everything for a Play Store listing is in [`docs/images/store`](docs/images/stor
 
 The screenshots show well-known public apps on a test device, never personal apps.
 
-Development happens on `main`. Every push to `production` is tested and built by GitHub Actions. When `versionName` in `app/build.gradle.kts` is new, a signed APK is published as a GitHub release. See [`.github/workflows/release.yml`](.github/workflows/release.yml).
+Everything happens on one branch, `main`. Every push to it is tested and built by GitHub Actions. When `versionName` in `app/build.gradle.kts` is new, a signed APK is published as a GitHub release. See [`.github/workflows/release.yml`](.github/workflows/release.yml).
 
 ### Releasing a new version
 
 1. Bump `versionName` and `versionCode` in `app/build.gradle.kts` (`versionCode` must go up by one each release).
 2. Add release notes at `.github/release-notes/v<versionName>.md`.
-3. Merge `main` into `production` and push it. The workflow builds, signs and publishes the release.
+3. Push `main`. The workflow builds, signs and publishes the release.
 
-Pushing `main` alone does not publish anything. Changes to only `.md` files or `docs/` don't trigger a release.
+Pushing without a new `versionName` publishes nothing: the signed APK is attached to the workflow run instead. Changes to only `.md` files or `docs/` don't start the workflow.

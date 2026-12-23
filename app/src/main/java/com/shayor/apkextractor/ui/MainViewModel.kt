@@ -77,12 +77,20 @@ data class ListState(
     val totalBytes: Long = 0,
     val userCount: Int = 0,
     val systemCount: Int = 0,
+    /** Apps of the chosen owner (installed / system / all) per package type, and their size together. */
+    val typeCounts: Map<PackageType, Int> = emptyMap(),
+    val scopeBytes: Long = 0,
     /** The (trimmed) search the list is filtered by, for highlighting matches. */
     val query: String = "",
 )
 
 /** The filtered + sorted list before the search is applied; only rebuilt when apps or sorting change. */
-private class SortedApps(val all: List<AppInfo>, val visible: List<AppInfo>)
+private class SortedApps(
+    val all: List<AppInfo>,
+    val visible: List<AppInfo>,
+    val typeCounts: Map<PackageType, Int>,
+    val scopeBytes: Long,
+)
 
 enum class TaskKind { EXTRACT, SHARE }
 
@@ -117,6 +125,8 @@ sealed interface TaskState {
         /** All work is done; briefly shows a "ready" state before the share sheet / result appears. */
         val finished: Boolean = false,
         val savedCount: Int = 0,
+        /** Shown on the app's own row in the list, not in a dialog. */
+        val inRow: Boolean = false,
     ) : TaskState {
         val progress: Float
             get() = if (bytesTotal <= 0) 0f else (bytesDone.toFloat() / bytesTotal).coerceIn(0f, 1f)
@@ -164,6 +174,8 @@ sealed interface UiEvent {
         val undo: () -> Unit,
         val commit: () -> Unit = {},
     ) : UiEvent
+    /** One app was saved from its row in the list. */
+    data class Saved(val label: String, val location: String) : UiEvent
     data class Launch(val intent: Intent) : UiEvent
 
     /** Tries each intent in order until one starts; shows [failMessage] if none can. */
@@ -239,19 +251,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         settings.map { ListOptions(it.filter, it.packageType, it.sortBy, it.sortAscending) }.distinctUntilChanged(),
     ) { apps, (filter, type, sortBy, ascending) ->
         apps?.let {
-            val visible = it.filter { app ->
-                val owner = when (filter) {
+            val owned = it.filter { app ->
+                when (filter) {
                     AppFilter.USER -> !app.isSystem
                     AppFilter.SYSTEM -> app.isSystem
                     AppFilter.ALL -> true
                 }
-                owner && when (type) {
+            }
+            val split = owned.count { app -> app.isSplit }
+            val counts = mapOf(PackageType.ALL to owned.size, PackageType.SPLIT to split, PackageType.SINGLE to owned.size - split)
+            val visible = owned.filter { app ->
+                when (type) {
                     PackageType.ALL -> true
                     PackageType.SPLIT -> app.isSplit
                     PackageType.SINGLE -> !app.isSplit
                 }
             }.sortedWith(comparator(sortBy, ascending))
-            SortedApps(it, visible)
+            SortedApps(it, visible, counts, owned.sumOf { app -> app.sizeBytes })
         }
     }.flowOn(Dispatchers.Default)
 
@@ -278,6 +294,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             totalBytes = visible.sumOf { it.sizeBytes },
             userCount = sorted.all.count { !it.isSystem },
             systemCount = sorted.all.count { it.isSystem },
+            typeCounts = sorted.typeCounts,
+            scopeBytes = sorted.scopeBytes,
             query = needle,
         )
     }
@@ -366,7 +384,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val px = (ROW_ICON_DP * app.resources.displayMetrics.density).roundToInt()
             coroutineScope {
                 first.apps.take(FIRST_SCREEN_ICONS)
-                    .map { async { AppIcons.load(app, it.packageName, it.iconKey, px) } }
+                    .map { async { AppIcons.load(app, it.packageName, it.iconKey, px, fullBleed = true) } }
                     .awaitAll()
             }
         }
@@ -384,7 +402,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val px = (ROW_ICON_DP * app.resources.displayMetrics.density).roundToInt()
         listState.first { !it.loading }.apps
             .take(AppIcons.capacity(px) * 3 / 4)
-            .forEach { AppIcons.load(app, it.packageName, it.iconKey, px) }
+            .forEach { AppIcons.load(app, it.packageName, it.iconKey, px, fullBleed = true) }
     }
 
     fun refresh() {
@@ -509,6 +527,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** [splitMode] overrides the Settings choice for this one extraction (null = use Settings). */
     fun extract(packages: Collection<String>, splitMode: SplitMode? = null) = runTask(TaskKind.EXTRACT, packages, splitMode)
 
+    /** Saves one app with its progress on its row; a toast says when it is done. */
+    fun extractInRow(pkg: String) = runTask(TaskKind.EXTRACT, listOf(pkg), inRow = true) { saved, _ ->
+        saved.firstOrNull()?.let { _events.trySend(UiEvent.Saved(it.label, it.file.location)) }
+    }
+
     fun share(packages: Collection<String>, splitMode: SplitMode? = null) = runTask(TaskKind.SHARE, packages, splitMode)
 
     fun cancelTask() {
@@ -520,9 +543,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         kind: TaskKind,
         packages: Collection<String>,
         splitMode: SplitMode? = null,
+        inRow: Boolean = false,
         onSaved: ((List<SavedApp>, List<Pair<String, String>>) -> Unit)? = null,
     ) {
-        if (_task.value !is TaskState.Idle || _move.value is MoveState.Moving) return
+        if (_task.value !is TaskState.Idle || _move.value is MoveState.Moving) {
+            _events.trySend(UiEvent.Message("Wait for the current task to finish"))
+            return
+        }
         val byPkg = allApps.value.orEmpty().associateBy { it.packageName }
         // Keep the list's order so batch progress feels natural.
         val ordered = listState.value.apps.filter { it.packageName in packages }
@@ -551,6 +578,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _task.value = TaskState.Running(
                         kind, app.label, app.packageName, app.iconKey, index, apps.size, done.get(), estimate,
                         startedAt = started,
+                        inRow = inRow,
                     )
                     val onProgress: (Long) -> Unit = { n ->
                         val total = done.addAndGet(n)
@@ -821,7 +849,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setThemeMode(mode: ThemeMode) = settingsRepo.update { it.copy(themeMode = mode) }
     fun setDynamicColor(enabled: Boolean) = settingsRepo.update { it.copy(dynamicColor = enabled) }
-    fun setAccent(argb: Int?) = settingsRepo.update { it.copy(accent = argb) }
+    /** One colour, two, or the default pair when [first] is null. */
+    fun setAccent(first: Int?, second: Int?) =
+        settingsRepo.update { it.copy(accent = first, accentSecond = second.takeIf { first != null }) }
     fun dismissTips() = settingsRepo.update { it.copy(showTips = false) }
     fun setAutoUpdateCheck(enabled: Boolean) = settingsRepo.update { it.copy(autoUpdateCheck = enabled) }
     fun setSaveBeforeUninstall(enabled: Boolean) = settingsRepo.update { it.copy(saveBeforeUninstall = enabled) }
@@ -1008,7 +1038,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         const val FIRST_SCREEN_BUDGET_MS = 1_200L
         const val FIRST_SCREEN_ICONS = 14
         const val ICON_PREFETCH_DELAY_MS = 700L
-        const val ROW_ICON_DP = 44f // matches the list row icon size
+        const val ROW_ICON_DP = 40f // matches the list row icon size
 
         fun comparator(sortBy: SortBy, ascending: Boolean): Comparator<AppInfo> {
             val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }

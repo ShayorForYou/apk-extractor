@@ -1,44 +1,35 @@
 package com.shayor.apkextractor.ui.screens
 
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.ui.draw.drawWithCache
-import com.shayor.apkextractor.ui.UpdateState
-import com.shayor.apkextractor.ui.UpdateViewModel
-import com.shayor.apkextractor.ui.components.ActivityIndicator
-import com.shayor.apkextractor.ui.components.ToastTone
-import com.shayor.apkextractor.ui.components.toast
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Save
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,86 +39,71 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.shayor.apkextractor.ui.components.versionLabel
-import com.shayor.apkextractor.ui.components.relativeTime
-import com.shayor.apkextractor.ui.components.PrimaryButton
-import com.shayor.apkextractor.ui.components.IosSwitch
-import com.shayor.apkextractor.ui.components.EmptyState
-import com.shayor.apkextractor.ui.components.AppIcon
-import com.shayor.apkextractor.data.AppInfo
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.runtime.remember
-import androidx.compose.material.icons.rounded.Android
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shayor.apkextractor.BuildConfig
 import com.shayor.apkextractor.data.ApkExporter
+import com.shayor.apkextractor.data.AppInfo
 import com.shayor.apkextractor.data.FileNames
 import com.shayor.apkextractor.data.NameFormat
 import com.shayor.apkextractor.data.SplitMode
+import com.shayor.apkextractor.data.ThemeMode
 import com.shayor.apkextractor.ui.MainViewModel
+import com.shayor.apkextractor.ui.UpdateState
+import com.shayor.apkextractor.ui.UpdateViewModel
 import com.shayor.apkextractor.ui.components.AccentPicker
-import com.shayor.apkextractor.ui.components.AppLogo
-import com.shayor.apkextractor.ui.components.Cell
+import com.shayor.apkextractor.ui.components.ActivityIndicator
+import com.shayor.apkextractor.ui.components.AppIcon
 import com.shayor.apkextractor.ui.components.CellDivider
-import com.shayor.apkextractor.ui.components.GlassTopBar
+import com.shayor.apkextractor.ui.components.FrostEmpty
+import com.shayor.apkextractor.ui.components.FrostFootnote
+import com.shayor.apkextractor.ui.components.FrostSection
+import com.shayor.apkextractor.ui.components.FrostSegmented
+import com.shayor.apkextractor.ui.components.FrostText
+import com.shayor.apkextractor.ui.components.Glyph
 import com.shayor.apkextractor.ui.components.IconTile
 import com.shayor.apkextractor.ui.components.InsetGroup
 import com.shayor.apkextractor.ui.components.IosSheet
+import com.shayor.apkextractor.ui.components.IosSwitch
+import com.shayor.apkextractor.ui.components.Line
+import com.shayor.apkextractor.ui.components.LineIcons
+import com.shayor.apkextractor.ui.components.Mark
+import com.shayor.apkextractor.ui.components.PageHeader
+import com.shayor.apkextractor.ui.components.PanelMargin
+import com.shayor.apkextractor.ui.components.RoomLight
 import com.shayor.apkextractor.ui.components.SectionFooter
-import com.shayor.apkextractor.ui.components.SectionHeader
 import com.shayor.apkextractor.ui.components.SheetHeader
-import com.shayor.apkextractor.ui.components.SwitchCell
-import com.shayor.apkextractor.ui.components.ThemeSelector
+import com.shayor.apkextractor.ui.components.ToastTone
 import com.shayor.apkextractor.ui.components.TonalIconButton
-import com.shayor.apkextractor.ui.components.glassSource
+import com.shayor.apkextractor.ui.components.fadeTop
+import com.shayor.apkextractor.ui.components.frostSource
+import com.shayor.apkextractor.ui.components.frostTile
+import com.shayor.apkextractor.ui.components.relativeTime
 import com.shayor.apkextractor.ui.components.rememberFileSize
-import com.shayor.apkextractor.ui.components.scrolledUnderBar
-import com.shayor.apkextractor.ui.components.topBarHeight
+import com.shayor.apkextractor.ui.components.toast
+import com.shayor.apkextractor.ui.components.versionLabel
+import com.shayor.apkextractor.ui.theme.FrostShapes
+import com.shayor.apkextractor.ui.theme.FrostType
+import com.shayor.apkextractor.ui.theme.frost
 import com.shayor.apkextractor.ui.theme.iosColors
 import kotlinx.coroutines.launch
-import com.shayor.apkextractor.data.ThemeMode
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.sp
-import com.shayor.apkextractor.ui.theme.appColors
+
 
 @Composable
 fun SettingsScreen(
@@ -142,9 +118,8 @@ fun SettingsScreen(
     val cacheBytes by vm.shareCacheBytes.collectAsStateWithLifecycle()
     val autoBackupApps by vm.autoBackupApps.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val c = appColors
     val scroll = rememberScrollState()
-    val collapsed by scroll.scrolledUnderBar()
+    val statusBar = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
 
     var picker by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -154,42 +129,43 @@ fun SettingsScreen(
         if (uri != null) vm.setOutputFolder(uri)
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().frostSource(RoomLight.Settings).clipToBounds()) {
         Column(
             Modifier
                 .fillMaxSize()
-                .glassSource()
-                // The faint blue glow of the app's canvas, high behind the first card.
-                .drawWithCache {
-                    val center = Offset(size.width / 2f, 0f)
-                    val radius = size.width * 0.95f
-                    val brush = Brush.radialGradient(listOf(c.glow, Color.Transparent), center, radius)
-                    onDrawBehind { drawCircle(brush, radius, center) }
-                }
+                .fadeTop(statusBar)
                 .verticalScroll(scroll)
-                .padding(contentPadding)
-                .padding(top = topBarHeight() + 12.dp),
+                .padding(top = statusBar + 8.dp, start = PanelMargin, end = PanelMargin, bottom = contentPadding.calculateBottomPadding()),
         ) {
-            AboutCard()
+            PageHeader("Settings", Line.Sliders)
 
-            SettingsLabel("Appearance")
-            SettingsGroup {
-                Column(Modifier.padding(12.dp)) {
-                    SettingsThemeSelector(settings.themeMode, vm::setThemeMode)
+            FrostSection("Appearance", top = 0.dp) {
+                FrostSegmented(
+                    options = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK),
+                    selected = settings.themeMode,
+                    label = {
+                        when (it) {
+                            ThemeMode.SYSTEM -> "Auto"
+                            ThemeMode.LIGHT -> "Light"
+                            ThemeMode.DARK -> "Dark"
+                        }
+                    },
+                    onSelect = vm::setThemeMode,
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp),
+                )
+                Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SettingIcon(Line.Drop)
+                    Spacer(Modifier.width(RowIconGap))
+                    FrostText("Accent color")
                 }
-                SettingsDivider()
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SettingIcon(Icons.Rounded.Palette)
-                        Spacer(Modifier.width(RowIconGap))
-                        Text("Accent color", color = c.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    AccentPicker(selected = settings.accent, onSelect = vm::setAccent)
-                }
-                SettingsDivider(IconRowInset)
+                AccentPicker(
+                    first = settings.accent,
+                    second = settings.accentSecond,
+                    onSelect = vm::setAccent,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                )
                 SettingsToggleRow(
-                    Icons.Rounded.DarkMode,
+                    Line.Moon,
                     "Pure black",
                     "True black for OLED screens in dark mode",
                     settings.pureBlack,
@@ -197,11 +173,10 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsLabel("Saving")
-            SettingsGroup {
+            FrostSection("Saving") {
                 SettingsNavRow(
                     "Save to",
-                    icon = Icons.Rounded.FolderOpen,
+                    icon = Line.Folder,
                     value = settings.outputFolderName ?: ApkExporter.DEFAULT_LOCATION,
                     onClick = {
                         try {
@@ -213,24 +188,21 @@ fun SettingsScreen(
                     trailing = if (settings.outputTreeUri != null) {
                         {
                             TonalIconButton(
-                                Icons.AutoMirrored.Rounded.Undo,
+                                LineIcons.Undo,
                                 "Use default folder",
                                 onClick = vm::resetOutputFolder,
-                                size = 28.dp,
+                                size = 34.dp,
                             )
                         }
                     } else {
                         null
                     },
                 )
-                SettingsDivider(IconRowInset)
-                SettingsNavRow("Split apps", icon = Icons.Rounded.Layers, value = settings.splitMode.label, onClick = { picker = "split" })
-                SettingsDivider(IconRowInset)
-                SettingsNavRow("File name", icon = Icons.Rounded.DriveFileRenameOutline, subtitle = exampleName(settings.nameFormat), onClick = { picker = "name" })
-                SettingsDivider(IconRowInset)
+                SettingsNavRow("Split apps", icon = Line.Layers, value = settings.splitMode.label, onClick = { picker = "split" })
+                SettingsNavRow("File name", icon = Line.Pencil, subtitle = exampleName(settings.nameFormat), onClick = { picker = "name" })
                 SettingsNavRow(
                     "Auto-backup",
-                    icon = Icons.Rounded.Autorenew,
+                    icon = Line.Refresh,
                     value = when (autoBackupApps.size) {
                         0 -> "Off"
                         1 -> "1 app"
@@ -238,16 +210,15 @@ fun SettingsScreen(
                     },
                     onClick = { picker = "autobackup" },
                 )
-                SettingsDivider(IconRowInset)
                 SettingsToggleRow(
-                    Icons.Rounded.Save,
+                    Line.Save,
                     "Save before uninstalling",
                     "Keeps a copy in History",
                     settings.saveBeforeUninstall,
                     vm::setSaveBeforeUninstall,
                 )
             }
-            SettingsFooter(
+            FrostFootnote(
                 if (autoBackupApps.isEmpty()) {
                     "Turn on auto-backup for an app in its details, and each new version is saved when it updates."
                 } else {
@@ -255,14 +226,12 @@ fun SettingsScreen(
                 },
             )
 
-            SettingsLabel("Storage")
-            SettingsGroup {
+            FrostSection("Storage") {
                 SettingsNavRow(
                     "Clear cache",
-                    icon = Icons.Rounded.DeleteSweep,
-                    iconTint = if (cacheBytes > 0) c.bad else c.textMuted,
+                    icon = Line.Trash,
                     value = if (cacheBytes > 0) rememberFileSize(cacheBytes) else "Empty",
-                    titleColor = if (cacheBytes > 0) c.bad else c.textMuted,
+                    titleColor = if (cacheBytes > 0) frost.ink else frost.muted,
                     chevron = false,
                     enabled = cacheBytes > 0,
                     onClick = {
@@ -271,24 +240,23 @@ fun SettingsScreen(
                     },
                 )
             }
-            SettingsFooter("Files prepared for sharing are kept here until you clear them.")
+            FrostFootnote("Files prepared for sharing are kept here until you clear them.")
 
-            SettingsLabel("Updates")
-            SettingsGroup {
+            FrostSection("Updates") {
                 UpdateRow(updateVm)
-                SettingsDivider(IconRowInset)
                 SettingsToggleRow(
-                    Icons.Rounded.Autorenew,
+                    Line.Refresh,
                     "Check automatically",
                     "At most once a day, when you open the app",
                     settings.autoUpdateCheck,
                     vm::setAutoUpdateCheck,
                 )
             }
-            SettingsFooter("Updates come from the app's page on GitHub. This is the only thing the app uses the internet for.")
+            FrostFootnote("Updates come from the app's page on GitHub. This is the only thing the app uses the internet for.")
+
+            About()
         }
 
-        GlassTopBar("Settings", collapsed = collapsed)
     }
 
     // After the save folder changes: offers to move the saved files there.
@@ -296,7 +264,7 @@ fun SettingsScreen(
 
     when (picker) {
         "split" -> ChoiceSheet(
-            title = "Split Apps",
+            title = "Split apps",
             options = SplitMode.entries,
             selected = settings.splitMode,
             label = { it.label },
@@ -306,7 +274,7 @@ fun SettingsScreen(
         )
 
         "name" -> ChoiceSheet(
-            title = "File Name",
+            title = "File name",
             options = NameFormat.entries,
             selected = settings.nameFormat,
             label = { exampleName(it) },
@@ -337,7 +305,7 @@ private fun UpdateRow(vm: UpdateViewModel) {
     val found = state as? UpdateState.Found
     SettingsNavRow(
         if (found != null) "Update available" else "Check for updates",
-        icon = Icons.Rounded.SystemUpdate,
+        icon = Line.Phone,
         value = when (val s = state) {
             is UpdateState.None -> if (s.checked) "Up to date" else "v${BuildConfig.VERSION_NAME}"
             UpdateState.Checking -> "Checking…"
@@ -345,7 +313,7 @@ private fun UpdateRow(vm: UpdateViewModel) {
             is UpdateState.Installing -> "Installing…"
             is UpdateState.Found -> "v${s.release.version}"
         },
-        valueColor = if (found != null) appColors.accent else appColors.textSecondary,
+        valueColor = if (found != null) frost.link else frost.muted,
         chevron = found != null,
         enabled = state !is UpdateState.Checking,
         trailing = if (state is UpdateState.Checking) {
@@ -359,123 +327,45 @@ private fun UpdateRow(vm: UpdateViewModel) {
 
 // ---- Settings pieces -------------------------------------------------------------------------------
 
-/** Small tracked caps above a group. */
+/** What a setting is about at a glance: a line icon on a white tile. */
 @Composable
-private fun SettingsLabel(text: String) {
-    Text(
-        text.uppercase(),
-        color = appColors.textMuted,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 1.8.sp,
-        modifier = Modifier.padding(start = 6.dp, top = 26.dp, bottom = 8.dp),
-    )
+private fun SettingIcon(icon: String) {
+    Box(Modifier.size(RowIconSize).frostTile(frost, FrostShapes.Tile, lift = 8.dp), Alignment.Center) { Glyph(icon, size = 19.dp) }
 }
 
-@Composable
-private fun SettingsFooter(text: String) {
-    Text(
-        text,
-        color = appColors.textMuted,
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
-        modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 8.dp),
-    )
-}
-
-/** A flat card edged by a hairline. */
-@Composable
-private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
-    val c = appColors
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.surface)
-            .border(1.dp, c.hairline, shape),
-        content = content,
-    )
-}
-
-/**
- * What a setting is about at a glance: an outline glyph on a soft tile of its own tint, the same
- * for every row so the list stays calm (only a destructive row turns red).
- */
-@Composable
-private fun SettingIcon(icon: ImageVector, tint: Color = appColors.accent) {
-    Box(
-        Modifier
-            .size(RowIconSize)
-            .clip(RoundedCornerShape(9.dp))
-            .background(tint.copy(alpha = if (appColors.dark) 0.16f else 0.10f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
-    }
-}
-
-private val RowIconSize = 30.dp
+private val RowIconSize = 38.dp
 private val RowIconGap = 12.dp
-
-/** Dividers between rows with icons start under the text, as in iOS Settings. */
-private val IconRowInset = 16.dp + RowIconSize + RowIconGap
-
-@Composable
-private fun SettingsDivider(start: Dp = 16.dp) {
-    Box(
-        Modifier
-            .padding(start = start)
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(appColors.hairline),
-    )
-}
 
 @Composable
 private fun SettingsNavRow(
     title: String,
     onClick: () -> Unit,
-    icon: ImageVector? = null,
-    iconTint: Color = appColors.accent,
+    icon: String,
     value: String? = null,
     subtitle: String? = null,
-    titleColor: Color = appColors.textPrimary,
-    valueColor: Color = appColors.textSecondary,
+    titleColor: Color = frost.ink,
+    valueColor: Color = frost.muted,
     chevron: Boolean = true,
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    val c = appColors
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+            .heightIn(min = 58.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            SettingIcon(icon, iconTint)
-            Spacer(Modifier.width(RowIconGap))
-        }
+        SettingIcon(icon)
+        Spacer(Modifier.width(RowIconGap))
         Column(if (value == null) Modifier.weight(1f) else Modifier.widthIn(max = 200.dp)) {
-            Text(title, color = titleColor, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            if (subtitle != null) {
-                Text(subtitle, color = c.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            FrostText(title, color = titleColor)
+            if (subtitle != null) FrostText(subtitle, style = FrostType.Meta, color = frost.muted)
         }
         if (value != null) {
             Spacer(Modifier.width(12.dp))
-            Text(
-                value,
-                color = valueColor,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f),
-            )
+            FrostText(value, Modifier.weight(1f), FrostType.Label, valueColor, TextAlign.End)
         }
         if (trailing != null) {
             Spacer(Modifier.width(10.dp))
@@ -483,103 +373,34 @@ private fun SettingsNavRow(
         }
         if (chevron) {
             Spacer(Modifier.width(6.dp))
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = c.textMuted,
-                modifier = Modifier.size(18.dp),
-            )
+            Glyph(Line.Right, size = 16.dp, color = frost.muted)
         }
     }
 }
 
 @Composable
-private fun SettingsToggleRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    val c = appColors
+private fun SettingsToggleRow(icon: String, title: String, subtitle: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val haptics = LocalHapticFeedback.current
+    val source = remember { MutableInteractionSource() }
     Row(
         Modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch) {
+            .toggleable(value = checked, interactionSource = source, indication = null, role = Role.Switch) {
                 haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                 onCheckedChange(it)
             }
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .heightIn(min = 58.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingIcon(icon)
         Spacer(Modifier.width(RowIconGap))
         Column(Modifier.weight(1f)) {
-            Text(title, color = c.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            // One line, so the icon lines up with the text as on every other row.
-            if (subtitle != null) Text(subtitle, color = c.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FrostText(title)
+            if (subtitle != null) FrostText(subtitle, style = FrostType.Meta, color = frost.muted, maxLines = 2)
         }
         Spacer(Modifier.width(12.dp))
-        MiniSwitch(checked)
-    }
-}
-
-/** Compact switch: purely visual, the row toggles. */
-@Composable
-private fun MiniSwitch(checked: Boolean) {
-    val c = appColors
-    val t by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 520f), label = "switch")
-    Canvas(Modifier.size(width = 40.dp, height = 24.dp)) {
-        val h = size.height
-        drawRoundRect(lerp(c.track, c.accent, t), cornerRadius = CornerRadius(h / 2f))
-        val r = h / 2f - 2.5.dp.toPx()
-        val x = h / 2f + (size.width - h) * t
-        drawCircle(Color.Black.copy(alpha = 0.12f), r, Offset(x, h / 2f + 0.8.dp.toPx()))
-        drawCircle(Color.White, r, Offset(x, h / 2f))
-    }
-}
-
-/** Auto / Light / Dark with a sliding, springy pill. */
-@Composable
-private fun SettingsThemeSelector(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
-    val c = appColors
-    val options = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
-    val labels = listOf("Auto", "Light", "Dark")
-    val pill = RoundedCornerShape(50)
-    BoxWithConstraints(
-        Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(pill)
-            .background(c.surfaceVariant)
-            .padding(3.dp)
-            .selectableGroup(),
-    ) {
-        val segment = maxWidth / options.size
-        val x by animateDpAsState(
-            segment * options.indexOf(selected).coerceAtLeast(0),
-            spring(dampingRatio = 0.75f, stiffness = 450f),
-            label = "themePill",
-        )
-        Box(
-            Modifier
-                .offset { IntOffset(x.roundToPx(), 0) }
-                .width(segment)
-                .fillMaxHeight()
-                .shadow(1.5.dp, pill)
-                .background(if (c.dark) c.surface else Color.White, pill),
-        )
-        Row(Modifier.fillMaxSize()) {
-            options.forEachIndexed { i, mode ->
-                val active = mode == selected
-                val tint by animateColorAsState(if (active) c.textPrimary else c.textMuted, label = "themeTint")
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(pill)
-                        .selectable(selected = active, role = Role.RadioButton) { onSelect(mode) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(labels[i], color = tint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-        }
+        IosSwitch(checked, onCheckedChange = null, interactionSource = source)
     }
 }
 
@@ -615,16 +436,9 @@ private fun AutoBackupSheet(
     }
 
     IosSheet(onDismiss) {
-        SheetHeader("Auto-Backup", onClose = onDismiss)
+        SheetHeader("Auto-backup", onClose = onDismiss)
         if (rows.isEmpty()) {
-            EmptyState(
-                icon = Icons.Rounded.Autorenew,
-                title = "No Apps Yet",
-                message = "Turn on Auto-Backup Updates in an app's details, and each new version is saved when it updates.",
-                modifier = Modifier.padding(bottom = 8.dp),
-            ) {
-                PrimaryButton("Browse Apps", onClick = onBrowseApps, height = 44.dp)
-            }
+            FrostEmpty(Line.Refresh, "No apps yet", "Turn on auto-backup in an app's details, and each new version is saved when it updates.", "Browse apps", onBrowseApps)
         } else {
             Column(
                 Modifier
@@ -676,7 +490,7 @@ private fun AutoBackupRow(
         if (app != null) {
             AppIcon(app.packageName, app.iconKey, size = 40.dp)
         } else {
-            IconTile(Icons.Rounded.Android, p.gray, size = 40.dp)
+            IconTile(LineIcons.Box, p.secondaryLabel, size = 40.dp)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -687,14 +501,14 @@ private fun AutoBackupRow(
                 overflow = TextOverflow.Ellipsis,
             )
             val formatLabel = when (format) {
-                SplitMode.BUNDLE -> "  ·  APKS"
-                SplitMode.MERGE -> "  ·  APK"
-                SplitMode.BASE_ONLY -> "  ·  Base APK"
+                SplitMode.BUNDLE -> " · APKS"
+                SplitMode.MERGE -> " · APK"
+                SplitMode.BASE_ONLY -> " · Base APK"
                 null -> ""
             }
             val detail = when {
                 app == null -> "Not installed · Resumes if it's reinstalled"
-                lastSaved != null -> "${versionLabel(app).take(18)}$formatLabel  ·  Saved ${relativeTime(lastSaved).lowercase()}"
+                lastSaved != null -> "${versionLabel(app).take(18)}$formatLabel · Saved ${relativeTime(lastSaved).lowercase()}"
                 else -> "${versionLabel(app).take(18)}$formatLabel"
             }
             Text(detail, style = MaterialTheme.typography.bodySmall, color = p.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -708,26 +522,17 @@ private fun AutoBackupRow(
     }
 }
 
-/** The app's logo, name and version, as a card with a tracked caps caption. */
+/** The app's mark and version, signing off the page. */
 @Composable
-private fun AboutCard() {
-    val c = appColors
-    SettingsGroup {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppLogo(size = 56.dp)
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text("APK Extractor", color = c.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "VERSION ${BuildConfig.VERSION_NAME}",
-                    color = c.textMuted,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.6.sp,
-                )
-            }
-        }
+private fun About() {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 30.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Mark(44.dp)
+        FrostText("APK Extractor", Modifier.padding(top = 7.dp), FrostType.Title)
+        FrostText("Version ${BuildConfig.VERSION_NAME}", style = FrostType.Meta, color = frost.muted)
     }
 }
 
@@ -746,7 +551,7 @@ private fun <T> ChoiceSheet(
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = frost.accentLine
     IosSheet(onDismiss) {
         SheetHeader(title, onClose = onDismiss)
         InsetGroup(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp)) {
@@ -775,7 +580,7 @@ private fun <T> ChoiceSheet(
                             }
                         }
                         Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterEnd) {
-                            if (active) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = accent)
+                            if (active) Icon(LineIcons.Check, contentDescription = "Selected", tint = accent)
                         }
                     }
                 }

@@ -1,7 +1,18 @@
 package com.shayor.apkextractor.ui
 
+import androidx.compose.animation.animateColorAsState
+import com.shayor.apkextractor.ui.components.BareIconButton
+import com.shayor.apkextractor.ui.components.FrostText
+import com.shayor.apkextractor.ui.components.Glyph
+import com.shayor.apkextractor.ui.components.InkButton
+import com.shayor.apkextractor.ui.components.Line
+import com.shayor.apkextractor.ui.components.ToastVisuals
+import com.shayor.apkextractor.ui.components.frostBar
+import com.shayor.apkextractor.ui.components.frostThumb
+import com.shayor.apkextractor.ui.theme.FrostShapes
+import com.shayor.apkextractor.ui.theme.FrostType
+import com.shayor.apkextractor.ui.theme.frost
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.shayor.apkextractor.ui.components.ProvideToasts
@@ -10,7 +21,6 @@ import com.shayor.apkextractor.ui.components.ToastTone
 import com.shayor.apkextractor.ui.components.toast
 import com.shayor.apkextractor.ui.screens.UninstallSheet
 import com.shayor.apkextractor.ui.screens.UpdateSheet
-import com.shayor.apkextractor.ui.theme.JakartaSans
 import android.Manifest
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
@@ -52,19 +62,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -75,18 +79,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -100,16 +98,11 @@ import com.shayor.apkextractor.data.ApkExporter
 import com.shayor.apkextractor.data.SplitMode
 import com.shayor.apkextractor.ui.components.AppSnackbarHost
 import com.shayor.apkextractor.ui.components.Chrome
-import com.shayor.apkextractor.ui.components.CloseButton
 import com.shayor.apkextractor.ui.components.LocalGlassKey
 import com.shayor.apkextractor.ui.components.LocalGlassState
-import com.shayor.apkextractor.ui.components.PrimaryButton
 import com.shayor.apkextractor.ui.components.SearchDock
-import com.shayor.apkextractor.ui.components.ShareButton
 import com.shayor.apkextractor.ui.components.SplitFormatMenu
-import com.shayor.apkextractor.ui.components.TonalIconButton
 import com.shayor.apkextractor.ui.components.UndoVisuals
-import com.shayor.apkextractor.ui.components.glass
 import com.shayor.apkextractor.ui.components.pressScale
 import com.shayor.apkextractor.ui.components.tabBarClearance
 import com.shayor.apkextractor.ui.screens.AppDetailsSheet
@@ -120,12 +113,10 @@ import com.shayor.apkextractor.ui.screens.InstallScreen
 import com.shayor.apkextractor.ui.screens.InstallSheet
 import com.shayor.apkextractor.ui.screens.SettingsScreen
 import com.shayor.apkextractor.ui.screens.TaskProgressHost
-import com.shayor.apkextractor.ui.theme.iosColors
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Tab crossfade: the new tab fades in a touch slower than the old one fades out. */
@@ -138,11 +129,11 @@ private const val SLOW_READ_MS = 100L
 /** How long a removal can be undone (before accessibility adjustments). */
 private const val UNDO_WINDOW_MS = 6_000L
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    APPS("Apps", Icons.Rounded.GridView),
-    INSTALL("Install", Icons.Rounded.InstallMobile),
-    HISTORY("History", Icons.Rounded.History),
-    SETTINGS("Settings", Icons.Rounded.Settings),
+private enum class Tab(val label: String, val icon: String) {
+    APPS("Apps", Line.Grid),
+    INSTALL("Install", Line.Install),
+    HISTORY("History", Line.History),
+    SETTINGS("Settings", Line.Sliders),
 }
 
 @Composable
@@ -291,6 +282,16 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
                         }
                     }
 
+                    is UiEvent.Saved -> {
+                        snackbar.currentSnackbarData?.dismiss()
+                        launch {
+                            val shown = snackbar.showSnackbar(
+                                ToastVisuals("${event.label} saved", ToastTone.Success, "In ${event.location}", "Show"),
+                            )
+                            if (shown == SnackbarResult.ActionPerformed) goTo(Tab.HISTORY)
+                        }
+                    }
+
                     is UiEvent.Launch -> try {
                         context.startActivity(event.intent)
                     } catch (_: ActivityNotFoundException) {
@@ -333,9 +334,8 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
         val picked = pkgs.toList()
         whenSavingAllowed { vm.extract(picked, mode) }
     }
-    val requestExtract: (Collection<String>) -> Unit = { pkgs -> extractWith(pkgs, null) }
 
-    // Apps the user is being asked about uninstalling.
+    // Selected apps the user is being asked about uninstalling. (One app is asked about in its details.)
     var uninstalling by rememberSaveable { mutableStateOf(listOf<String>()) }
 
     BackHandler(enabled = tab != Tab.APPS) { goTo(Tab.APPS) }
@@ -369,8 +369,8 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
                         vm = vm,
                         query = query,
                         onQueryChange = { query = it },
-                        contentPadding = pagePadding,
-                        onExtract = requestExtract,
+                        searchOpen = searchOpen,
+                        onExtract = { pkg -> whenSavingAllowed { vm.extractInRow(pkg) } },
                         onShare = { pkg -> vm.share(listOf(pkg)) },
                         onOpenApp = { detailsPkg = it },
                     )
@@ -442,10 +442,14 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
                         placeholder = if (onHistory) "Search saved files" else "Search apps",
                         onOpen = { searchOpen = true },
                         onCancel = closeSearch,
-                    ) { modifier -> GlassTabBar(tab, updateVm, onSelect = goTo, modifier = modifier) }
+                    ) { modifier -> FrostTabBar(tab, updateVm, onSelect = goTo, modifier = modifier) }
                 }
             }
         }
+    }
+
+    val uninstall = { pkgs: List<String>, saveFirst: Boolean ->
+        if (saveFirst) whenSavingAllowed { vm.uninstall(pkgs, saveFirst = true) } else vm.uninstall(pkgs, saveFirst = false)
     }
 
     detailsPkg?.let { pkg ->
@@ -465,10 +469,9 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
                 },
                 onAutoBackupChange = { on, format -> vm.setAutoBackup(pkg, on, format) },
                 onBackupFormatChange = { format -> vm.setAutoBackupFormat(pkg, format) },
-                onUninstall = {
-                    detailsPkg = null
-                    uninstalling = listOf(pkg)
-                },
+                saveBeforeUninstall = settings.saveBeforeUninstall,
+                isSaved = { pkg in vm.savedVersions(listOf(pkg)) },
+                onUninstall = { saveFirst -> uninstall(listOf(pkg), saveFirst) },
             )
         } else if (appsByPackage.isNotEmpty()) {
             LaunchedEffect(pkg) { detailsPkg = null } // uninstalled while open
@@ -502,10 +505,7 @@ fun ApkExtractorApp(vm: MainViewModel = viewModel()) {
                 saved = remember(uninstalling) { vm.savedVersions(uninstalling) },
                 saveLocation = settings.outputFolderName ?: ApkExporter.DEFAULT_LOCATION,
                 saveFirst = settings.saveBeforeUninstall,
-                onUninstall = { saveFirst ->
-                    val pkgs = apps.map { it.packageName }
-                    if (saveFirst) whenSavingAllowed { vm.uninstall(pkgs, saveFirst = true) } else vm.uninstall(pkgs, saveFirst = false)
-                },
+                onUninstall = { saveFirst -> uninstall(apps.map { it.packageName }, saveFirst) },
                 onDismiss = { uninstalling = emptyList() },
             )
         }
@@ -552,106 +552,59 @@ private fun InstallSheetHost(installVm: InstallViewModel, onPickFile: () -> Unit
 // Chrome
 // -------------------------------------------------------------------------------------------------
 
-/** How close the lens at [position] is to tab [index]: 1 on it, fading to 0 one tab away. */
-private fun closeness(position: Float, index: Int): Float = (1f - abs(position - index)).coerceIn(0f, 1f)
-
 /**
- * The iOS 26 tab bar: a floating glass capsule. A soft "lens" sits behind the current tab and glides
- * to a newly tapped one, and each tab's accent colour fades in as the lens arrives. It all moves in
- * the layout / draw phases, so the bar never recomposes while animating.
+ * The tab bar: four equal tabs on frosted glass, with a tile behind the current one that glides to
+ * the next. It moves in the layout phase only, so the bar never recomposes while animating.
  */
 @Composable
-private fun GlassTabBar(current: Tab, updateVm: UpdateViewModel, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
-    // The lens glides to the chosen tab on a spring; read only in layout / draw, so it never recomposes.
-    val lensPosition = animateFloatAsState(
-        current.ordinal.toFloat(),
-        spring(dampingRatio = 0.78f, stiffness = 420f),
-        label = "lens",
-    )
-    val p = iosColors
-    val accent = MaterialTheme.colorScheme.primary
+private fun FrostTabBar(current: Tab, updateVm: UpdateViewModel, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
+    val p = frost
+    val position = animateFloatAsState(current.ordinal.toFloat(), spring(dampingRatio = 0.82f, stiffness = 380f), label = "tab")
     val updateWaiting by updateVm.waiting.collectAsStateWithLifecycle()
-    // The lens is a soft tint of the accent, as on the app's other controls.
-    val lens = accent.copy(alpha = if (p.dark) 0.16f else 0.10f)
-    BoxWithConstraints(
-        modifier
-            .fillMaxWidth()
-            .height(Chrome.TabBarHeight)
-            .glass(CircleShape)
-            .padding(4.dp),
-    ) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(Chrome.TabBarHeight).frostBar().padding(5.dp)) {
         val itemWidth = maxWidth / Tab.entries.size
         Box(
             Modifier
-                .offset {
-                    val position = lensPosition.value
-                    IntOffset((position * itemWidth.toPx()).roundToInt(), 0)
-                }
+                .offset { IntOffset((position.value * itemWidth.toPx()).roundToInt(), 0) }
                 .width(itemWidth)
                 .fillMaxHeight()
-                .clip(CircleShape)
-                .background(lens),
+                .frostThumb(p, FrostShapes.Row),
         )
         Row(Modifier.fillMaxSize().selectableGroup()) {
-            Tab.entries.forEachIndexed { i, t ->
+            Tab.entries.forEach { t ->
+                val on = t == current
                 val source = remember { MutableInteractionSource() }
+                val ink by animateColorAsState(if (on) p.ink else p.muted, tween(220), label = "ink")
                 Column(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .pressScale(source, pressed = 0.88f)
-                        .selectable(
-                            selected = current.ordinal == i,
-                            role = Role.Tab,
-                            interactionSource = source,
-                            indication = null,
-                            onClick = { onSelect(t) },
-                        ),
+                        .pressScale(source, pressed = 0.9f)
+                        .selectable(on, role = Role.Tab, interactionSource = source, indication = null, onClick = { onSelect(t) }),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
-                    // Two copies, label colour and accent; the accent one fades with the lens.
                     Box {
-                        Icon(t.icon, contentDescription = null, tint = p.label, modifier = Modifier.size(24.dp))
-                        Icon(
-                            t.icon,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .graphicsLayer { alpha = closeness(lensPosition.value, i) },
-                        )
+                        Glyph(t.icon, size = 21.dp, color = ink, weight = 1.4.dp)
                         if (t == Tab.SETTINGS && updateWaiting) {
                             Box(
                                 Modifier
                                     .align(Alignment.TopEnd)
                                     .offset(x = 3.dp, y = (-1).dp)
                                     .size(8.dp)
-                                    .background(p.red, CircleShape)
+                                    .background(p.accentLine, CircleShape)
                                     .semantics { contentDescription = "Update available" },
                             )
                         }
                     }
-                    Spacer(Modifier.height(2.dp))
-                    Box {
-                        Text(t.label, style = TabLabel, color = p.label, maxLines = 1)
-                        Text(
-                            t.label,
-                            style = TabLabel,
-                            color = accent,
-                            maxLines = 1,
-                            modifier = Modifier.graphicsLayer { alpha = closeness(lensPosition.value, i) },
-                        )
-                    }
+                    FrostText(t.label, style = FrostType.Meta, color = ink)
                 }
             }
         }
     }
 }
 
-private val TabLabel = TextStyle(fontFamily = JakartaSans, fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold)
-
-/** Glass toolbar shown instead of the tabs while apps are selected. */
+/** The toolbar shown instead of the tabs while apps are selected. */
 @Composable
 private fun SelectionBar(
     count: Int,
@@ -666,16 +619,13 @@ private fun SelectionBar(
     // Like Share: with split apps in the selection, ask how to save them instead of silently
     // using the Settings default. Without any, extract straight away.
     var askFormat by remember { mutableStateOf(false) }
+    var askShare by remember { mutableStateOf(false) }
+    val p = frost
     Row(
-        Modifier
-            .fillMaxWidth()
-            .height(Chrome.TabBarHeight)
-            .glass(CircleShape)
-            .padding(start = 14.dp, end = 8.dp),
+        Modifier.fillMaxWidth().height(Chrome.TabBarHeight).frostBar().padding(start = 4.dp, end = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CloseButton(onClear, description = "Clear selection")
-        Spacer(Modifier.width(12.dp))
+        BareIconButton(Line.Close, "Clear selection", onClear)
         // The number rolls like a counter as apps are added or removed.
         AnimatedContent(
             count,
@@ -686,22 +636,23 @@ private fun SelectionBar(
             },
             label = "count",
             modifier = Modifier.weight(1f),
-        ) { n ->
-            Text("$n selected", style = MaterialTheme.typography.titleMedium, maxLines = 1)
-        }
-        if (canUninstall) {
-            TonalIconButton(Icons.Rounded.Delete, "Uninstall", onClick = onUninstall, size = 40.dp, tint = iosColors.red)
-            Spacer(Modifier.width(8.dp))
-        }
-        ShareButton(hasSplit, onShare = onShare, size = 40.dp)
-        Spacer(Modifier.width(8.dp))
+        ) { n -> FrostText("$n selected", style = FrostType.Label.copy(fontSize = 14.sp)) }
+        if (canUninstall) BareIconButton(Line.Trash, "Uninstall", onUninstall, tint = p.red)
         Box {
-            PrimaryButton(
-                "Extract",
-                onClick = { if (hasSplit) askFormat = true else onExtract(null) },
-                icon = Icons.Rounded.Download,
-                height = 48.dp,
+            BareIconButton(Line.Share, "Share", { if (hasSplit) askShare = true else onShare(null) })
+            SplitFormatMenu(
+                askShare,
+                onDismiss = { askShare = false },
+                title = "Share Split Apps As",
+                onPick = { mode ->
+                    askShare = false
+                    onShare(mode)
+                },
             )
+        }
+        Spacer(Modifier.width(4.dp))
+        Box {
+            InkButton("Extract", { if (hasSplit) askFormat = true else onExtract(null) }, icon = Line.Save)
             SplitFormatMenu(
                 askFormat,
                 onDismiss = { askFormat = false },

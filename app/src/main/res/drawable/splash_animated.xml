@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Splash: the tray pops in, then the app tile rises out of it. -->
+<!-- Splash: the tray settles in, then the arrow lifts out of it. -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
     <aapt:attr name="android:drawable">
@@ -8,29 +8,28 @@
             android:height="108dp"
             android:viewportWidth="108"
             android:viewportHeight="108">
-            <group android:name="tray" android:pivotX="54" android:pivotY="66" android:scaleX="0.6" android:scaleY="0.6">
-                <path
-                    android:name="trayPath"
-                    android:pathData="M33,57v7a10,10 0,0 0,10 10h22a10,10 0,0 0,10 -10v-7"
-                    android:strokeAlpha="0"
-                    android:strokeColor="#FFFFFFFF"
-                    android:strokeWidth="6.5"
-                    android:strokeLineCap="round"
-                    android:strokeLineJoin="round" />
-            </group>
-            <group android:name="lift" android:translateY="20">
-                <group android:pivotX="54" android:pivotY="40" android:rotation="-10">
+            <group
+                android:scaleX="2"
+                android:scaleY="2"
+                android:translateX="30"
+                android:translateY="29.5">
+                <group android:name="tray" android:pivotX="12" android:pivotY="16" android:scaleX="0.7" android:scaleY="0.7">
                     <path
-                        android:name="tile"
-                        android:fillAlpha="0"
-                        android:fillColor="#FFFFFFFF"
-                        android:pathData="M49,28h10a7,7 0,0 1,7 7v10a7,7 0,0 1,-7 7h-10a7,7 0,0 1,-7 -7v-10a7,7 0,0 1,7 -7z" />
+                        android:name="trayPath"
+                        android:strokeAlpha="0"
+                        android:pathData="M5,13.5V16A3.5,3.5 0,0 0,8.5 19.5H15.5A3.5,3.5 0,0 0,19 16V13.5"
+                        android:strokeColor="@color/ic_launcher_tray"
+                        android:strokeWidth="2"
+                        android:strokeLineCap="round"
+                        android:strokeLineJoin="round" />
+                </group>
+                <group android:name="lift" android:translateY="7">
                     <path
                         android:name="arrow"
-                        android:pathData="M54,46V35.5M49,40.5l5,-5l5,5"
                         android:strokeAlpha="0"
-                        android:strokeColor="@color/ic_launcher_glyph"
-                        android:strokeWidth="3.4"
+                        android:pathData="M12,14V5M8.5,8.5L12,5L15.5,8.5"
+                        android:strokeColor="@color/ic_launcher_arrow"
+                        android:strokeWidth="2"
                         android:strokeLineCap="round"
                         android:strokeLineJoin="round" />
                 </group>
@@ -41,36 +40,29 @@
     <target android:name="tray">
         <aapt:attr name="android:animation">
             <set>
-                <objectAnimator android:duration="380" android:interpolator="@android:interpolator/overshoot"
-                    android:propertyName="scaleX" android:valueFrom="0.6" android:valueTo="1" android:valueType="floatType" />
-                <objectAnimator android:duration="380" android:interpolator="@android:interpolator/overshoot"
-                    android:propertyName="scaleY" android:valueFrom="0.6" android:valueTo="1" android:valueType="floatType" />
+                <objectAnimator android:duration="360" android:interpolator="@android:interpolator/decelerate_cubic"
+                    android:propertyName="scaleX" android:valueFrom="0.7" android:valueTo="1" android:valueType="floatType" />
+                <objectAnimator android:duration="360" android:interpolator="@android:interpolator/decelerate_cubic"
+                    android:propertyName="scaleY" android:valueFrom="0.7" android:valueTo="1" android:valueType="floatType" />
             </set>
         </aapt:attr>
     </target>
     <target android:name="trayPath">
         <aapt:attr name="android:animation">
-            <objectAnimator android:duration="220" android:propertyName="strokeAlpha"
-                android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
+            <objectAnimator android:duration="200"
+                android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
         </aapt:attr>
     </target>
     <target android:name="lift">
         <aapt:attr name="android:animation">
-            <objectAnimator android:duration="520" android:startOffset="220"
-                android:interpolator="@android:interpolator/decelerate_cubic"
-                android:propertyName="translateY" android:valueFrom="20" android:valueTo="0" android:valueType="floatType" />
-        </aapt:attr>
-    </target>
-    <target android:name="tile">
-        <aapt:attr name="android:animation">
-            <objectAnimator android:duration="300" android:startOffset="220" android:propertyName="fillAlpha"
-                android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
+            <objectAnimator android:duration="520" android:startOffset="200" android:interpolator="@android:interpolator/decelerate_cubic"
+                android:propertyName="translateY" android:valueFrom="7" android:valueTo="0" android:valueType="floatType" />
         </aapt:attr>
     </target>
     <target android:name="arrow">
         <aapt:attr name="android:animation">
-            <objectAnimator android:duration="260" android:startOffset="460" android:propertyName="strokeAlpha"
-                android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
+            <objectAnimator android:duration="260" android:startOffset="200"
+                android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
         </aapt:attr>
     </target>
 </animated-vector>

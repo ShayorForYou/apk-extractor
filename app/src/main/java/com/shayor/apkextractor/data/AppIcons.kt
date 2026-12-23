@@ -3,6 +3,8 @@ package com.shayor.apkextractor.data
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -44,11 +46,14 @@ object AppIcons {
     /** Stored icons are kept at this size and scaled down to whatever is drawn. */
     private const val STORED_PX = 192
 
-    fun cached(key: String, sizePx: Int): ImageBitmap? = cache.get("$key#$sizePx")
+    fun cached(key: String, sizePx: Int, fullBleed: Boolean = false): ImageBitmap? = cache.get(cacheKey(key, sizePx, fullBleed))
+
+    private fun cacheKey(key: String, sizePx: Int, fullBleed: Boolean) = "$key#$sizePx" + if (fullBleed) "f" else ""
 
     /**
      * @param backupUri the saved file this icon stands for, if any. Then the icon is also kept on
      *   disk, and taken from there (or from the file) once the app is no longer installed.
+     * @param fullBleed without the phone's own icon mask, for drawing in the app's own shape.
      */
     suspend fun load(
         context: Context,
@@ -56,8 +61,9 @@ object AppIcons {
         key: String,
         sizePx: Int,
         backupUri: String? = null,
+        fullBleed: Boolean = false,
     ): ImageBitmap? {
-        val cacheKey = "$key#$sizePx"
+        val cacheKey = cacheKey(key, sizePx, fullBleed)
         cache.get(cacheKey)?.let { return it }
         val app = context.applicationContext
         val bitmap = withContext(dispatcher) {
@@ -65,7 +71,7 @@ object AppIcons {
             when {
                 installed != null -> {
                     if (backupUri != null) store(app, packageName, installed)
-                    installed.toBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+                    if (fullBleed) unmasked(installed, sizePx) else installed.toBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
                 }
                 backupUri != null -> stored(app, packageName)?.let { scaled(it, sizePx) }
                 else -> null
@@ -73,6 +79,19 @@ object AppIcons {
         } ?: backupUri?.let { fromBackup(app, packageName, it) }?.let { scaled(it, sizePx) }
             ?: return null
         return withContext(dispatcher) { onGpu(bitmap) }.asImageBitmap().also { cache.put(cacheKey, it) }
+    }
+
+    /** Both layers of an adaptive icon, filling the square. Other icons are drawn as they are. */
+    fun unmasked(icon: Drawable, sizePx: Int): Bitmap {
+        if (Build.VERSION.SDK_INT < 26 || icon !is AdaptiveIconDrawable) return icon.toBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val bleed = sizePx / 4 // the layers are 108dp, of which the middle 72dp show
+        listOfNotNull(icon.background, icon.foreground).forEach {
+            it.setBounds(-bleed, -bleed, sizePx + bleed, sizePx + bleed)
+            it.draw(canvas)
+        }
+        return bitmap
     }
 
     /** How many icons of [sizePx] fit in memory at once. */
@@ -92,10 +111,14 @@ object AppIcons {
     }
 
     private fun iconFile(context: Context, packageName: String) =
+        File(File(context.filesDir, "icons"), "$packageName.full.png")
+
+    /** Icons kept by earlier versions, cut to the phone's icon mask. */
+    private fun maskedIconFile(context: Context, packageName: String) =
         File(File(context.filesDir, "icons"), "$packageName.png")
 
     private fun stored(context: Context, packageName: String): Bitmap? {
-        val file = iconFile(context, packageName)
+        val file = iconFile(context, packageName).takeIf { it.isFile } ?: maskedIconFile(context, packageName)
         return if (file.isFile) runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() else null
     }
 
@@ -103,7 +126,10 @@ object AppIcons {
     private fun store(context: Context, packageName: String, icon: Drawable) {
         val file = iconFile(context, packageName)
         if (file.isFile) return
-        runCatching { write(file, icon.toBitmap(STORED_PX, STORED_PX, Bitmap.Config.ARGB_8888)) }
+        runCatching {
+            write(file, unmasked(icon, STORED_PX))
+            maskedIconFile(context, packageName).delete()
+        }
     }
 
     private fun write(file: File, bitmap: Bitmap) {
@@ -182,7 +208,7 @@ object AppIcons {
         val app = info.applicationInfo ?: return null
         app.sourceDir = apk.path
         app.publicSourceDir = apk.path
-        return app.loadIcon(pm).toBitmap(STORED_PX, STORED_PX, Bitmap.Config.ARGB_8888)
+        return unmasked(app.loadIcon(pm), STORED_PX)
     }
 
     private fun cacheSizeKb(): Int {

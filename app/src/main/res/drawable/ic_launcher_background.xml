@@ -10,23 +10,11 @@
             <gradient
                 android:startColor="@color/ic_launcher_bg_start"
                 android:endColor="@color/ic_launcher_bg_end"
-                android:startX="20"
-                android:startY="10"
-                android:endX="88"
-                android:endY="98"
+                android:startX="54"
+                android:startY="14"
+                android:endX="54"
+                android:endY="94"
                 android:type="linear" />
-        </aapt:attr>
-    </path>
-    <!-- Soft glow behind the glyph -->
-    <path android:pathData="M54,54m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="54"
-                android:centerY="44"
-                android:gradientRadius="34"
-                android:startColor="#33FFFFFF"
-                android:endColor="#00FFFFFF"
-                android:type="radial" />
         </aapt:attr>
     </path>
 </vector>

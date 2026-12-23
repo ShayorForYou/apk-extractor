@@ -89,9 +89,9 @@ class MainActivity : ComponentActivity() {
 
             ApkExtractorTheme(
                 darkTheme = dark,
-                dynamicColor = false, // the brand palette is the design
                 pureBlack = settings.pureBlack,
                 accent = settings.accent?.let { androidx.compose.ui.graphics.Color(it) },
+                accentSecond = settings.accentSecond?.let { androidx.compose.ui.graphics.Color(it) },
             ) {
                 ApkExtractorApp(vm)
             }

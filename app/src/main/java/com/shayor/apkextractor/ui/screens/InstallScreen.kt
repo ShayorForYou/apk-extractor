@@ -1,18 +1,15 @@
 package com.shayor.apkextractor.ui.screens
 
-import com.shayor.apkextractor.ui.components.GroupRadius
-import com.shayor.apkextractor.ui.components.SectionLabelStyle
-import com.shayor.apkextractor.ui.components.CloseButton
-import androidx.compose.ui.draw.drawWithCache
-import com.shayor.apkextractor.ui.components.groupEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -21,89 +18,60 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.offset
-import androidx.compose.material.icons.rounded.CheckCircle
-import com.shayor.apkextractor.ui.components.ActivityIndicator
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.InstallMobile
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.unit.DpOffset
-import com.shayor.apkextractor.ui.components.Cell
-import com.shayor.apkextractor.ui.components.CellDivider
-import com.shayor.apkextractor.ui.components.InsetGroup
-import com.shayor.apkextractor.ui.components.SectionFooter
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.FileOpen
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.takeOrElse
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -112,31 +80,48 @@ import com.shayor.apkextractor.data.PackageToInstall
 import com.shayor.apkextractor.ui.InstallState
 import com.shayor.apkextractor.ui.InstallViewModel
 import com.shayor.apkextractor.ui.MainViewModel
-import kotlinx.coroutines.launch
+import com.shayor.apkextractor.ui.components.AccentChip
+import com.shayor.apkextractor.ui.components.ActivityIndicator
 import com.shayor.apkextractor.ui.components.AppIcon
-import com.shayor.apkextractor.ui.components.GlassTopBar
-import com.shayor.apkextractor.ui.components.GroupShape
-import com.shayor.apkextractor.ui.components.IconTile
-import com.shayor.apkextractor.ui.components.IosSheet
-import com.shayor.apkextractor.ui.components.rememberIosSheetState
-import com.shayor.apkextractor.ui.components.PillButton
-import com.shayor.apkextractor.ui.components.SectionHeader
-import com.shayor.apkextractor.ui.components.cellColor
-import com.shayor.apkextractor.ui.components.glassSource
-import com.shayor.apkextractor.ui.components.groupItemShape
-import com.shayor.apkextractor.ui.components.scrolledUnderBar
-import com.shayor.apkextractor.ui.components.topBarHeight
-import com.shayor.apkextractor.ui.theme.iosColors
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import com.shayor.apkextractor.ui.components.PrimaryButton
-import com.shayor.apkextractor.ui.components.SecondaryButton
-import com.shayor.apkextractor.ui.components.pressScale
-import com.shayor.apkextractor.ui.components.relativeTime
-import com.shayor.apkextractor.ui.components.rememberFileSize
-import com.shayor.apkextractor.ui.components.versionLabel
+import com.shayor.apkextractor.ui.components.CloseButton
 import com.shayor.apkextractor.ui.components.FormatTag
+import com.shayor.apkextractor.ui.components.FrostFootnote
+import com.shayor.apkextractor.ui.components.FrostPill
+import com.shayor.apkextractor.ui.components.FrostText
+import com.shayor.apkextractor.ui.components.Glyph
+import com.shayor.apkextractor.ui.components.InkButton
+import com.shayor.apkextractor.ui.components.IosSheet
+import com.shayor.apkextractor.ui.components.Line
+import com.shayor.apkextractor.ui.components.LineIcons
+import com.shayor.apkextractor.ui.components.MarkTray
+import com.shayor.apkextractor.ui.components.PageHeader
+import com.shayor.apkextractor.ui.components.PanelHead
+import com.shayor.apkextractor.ui.components.PanelHeadPill
+import com.shayor.apkextractor.ui.components.PanelMargin
+import com.shayor.apkextractor.ui.components.PanelPadding
+import com.shayor.apkextractor.ui.components.PanelTail
+import com.shayor.apkextractor.ui.components.PillButton
+import com.shayor.apkextractor.ui.components.PillTitle
+import com.shayor.apkextractor.ui.components.RoomLight
+import com.shayor.apkextractor.ui.components.RowGap
+import com.shayor.apkextractor.ui.components.SecondaryButton
+import com.shayor.apkextractor.ui.components.fadeTop
+import com.shayor.apkextractor.ui.components.frostPanel
+import com.shayor.apkextractor.ui.components.frostSections
+import com.shayor.apkextractor.ui.components.frostSource
 import com.shayor.apkextractor.ui.components.packageFormat
+import com.shayor.apkextractor.ui.components.pressScale
+import com.shayor.apkextractor.ui.components.rememberFileSize
+import com.shayor.apkextractor.ui.components.rememberIosSheetState
+import com.shayor.apkextractor.ui.components.rowPlace
+import com.shayor.apkextractor.ui.components.versionLabel
+import com.shayor.apkextractor.ui.theme.FrostShapes
+import com.shayor.apkextractor.ui.theme.FrostType
+import com.shayor.apkextractor.ui.theme.Squircle
+import com.shayor.apkextractor.ui.theme.frost
+import com.shayor.apkextractor.ui.theme.iosColors
+import kotlinx.coroutines.launch
+
 
 // -------------------------------------------------------------------------------------------------
 // Install tab
@@ -153,194 +138,126 @@ fun InstallScreen(
     val missingIds by vm.missingIds.collectAsStateWithLifecycle()
     val canInstall by installVm.canInstall.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    val collapsed by listState.scrolledUnderBar()
     val scope = rememberCoroutineScope()
     // Files that are gone aren't offered here; they're flagged in History.
     val backups = remember(history, missingIds) { history.filter { it.id !in missingIds }.take(MAX_BACKUPS) }
-    Box(Modifier.fillMaxSize()) {
+    val p = frost
+    val statusBar = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
+    Box(Modifier.fillMaxSize().frostSource(RoomLight.Install).clipToBounds()) {
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = topBarHeight() + 8.dp,
+                start = PanelMargin,
+                end = PanelMargin,
+                top = statusBar + 8.dp,
                 bottom = contentPadding.calculateBottomPadding(),
             ),
-            modifier = Modifier
-                .fillMaxSize()
-                .glassSource(),
+            modifier = Modifier.fillMaxSize().fadeTop(statusBar).frostSections(p, listState, firstHead = 1),
         ) {
-            item(key = "pick") {
-                PickFileCard(onPickFile)
-                if (!canInstall) SectionFooter("Android asks you to allow installs from APK Extractor the first time.")
+            item(key = "top", contentType = "top") {
+                Column {
+                    PageHeader("Install", Line.Install)
+                    FileTray(onPickFile)
+                    if (!canInstall) FrostFootnote("Android asks you to allow installs from APK Extractor the first time.")
+                    if (backups.isEmpty()) FrostFootnote("Apps you save show up here, ready to reinstall in a tap.")
+                    Spacer(Modifier.height(if (canInstall) 6.dp else 12.dp))
+                }
             }
-            if (backups.isEmpty()) {
-                item(key = "empty") {
-                    SectionFooter("Apps you back up show up here, ready to reinstall in a tap.")
+            if (backups.isNotEmpty()) {
+                item(key = PanelHead, contentType = PanelHead) { PanelHeadPill { FrostPill { PillTitle("Saved lately") } } }
+                items(backups, key = { it.id }, contentType = { "backup" }) { entry ->
+                    // Re-checked on tap: the file may have gone since the list was last checked.
+                    BackupRow(entry, onInstall = { scope.launch { if (vm.ensureReadable(entry)) installVm.open(entry) } })
                 }
-            } else {
-                item(key = "backups") { SectionHeader("Recent Backups") }
-                itemsIndexed(backups, key = { _, it -> it.id }) { i, entry ->
-                    BackupRow(
-                        entry,
-                        first = i == 0,
-                        last = i == backups.lastIndex,
-                        // Re-checked on tap: the file may have gone since the list was last checked.
-                        onInstall = { scope.launch { if (vm.ensureReadable(entry)) installVm.open(entry) } },
-                    )
-                }
-                item(key = "backupsFooter") {
-                    SectionFooter("Your latest backups. Every saved file is in History.")
-                }
+                item(key = PanelTail, contentType = PanelTail) { Spacer(Modifier.height(PanelPadding - RowGap)) }
+                item(key = "more", contentType = "more") { FrostFootnote("Every saved file is in History.") }
             }
         }
-        GlassTopBar("Install", collapsed = collapsed)
     }
 }
 
 private const val MAX_BACKUPS = 10
 
 /**
- * The way in: a roomier card than the rows below it, lit by a faint accent glow from its corner
- * (a static gradient, drawn once). The file glyph and a "Browse" pill share the top line; the
- * title, what it does and the formats it opens read below. The whole card is the button and sinks
- * a touch while pressed.
+ * The way in: an open tray, the app's mark turned round. The arrow drops into it once when the
+ * screen opens. The whole panel is the button, and sinks a touch while pressed.
  */
 @Composable
-private fun PickFileCard(onPick: () -> Unit) {
-    val p = iosColors
-    val accent = MaterialTheme.colorScheme.primary
+private fun FileTray(onPick: () -> Unit) {
+    val p = frost
     val source = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(24.dp)
-    val glow = accent.copy(alpha = if (p.dark) 0.22f else 0.12f)
-    Column(
+    val drop = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { drop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 170f)) }
+    Box(
         Modifier
-            .fillMaxWidth()
             .pressScale(source, pressed = 0.98f)
-            .clip(shape)
-            .background(cellColor())
-            .drawBehind {
-                drawCircle(
-                    Brush.radialGradient(
-                        listOf(glow, Color.Transparent),
-                        center = Offset(size.width, 0f),
-                        radius = size.width * 0.75f,
-                    ),
-                    radius = size.width * 0.75f,
-                    center = Offset(size.width, 0f),
+            .clickable(source, indication = null, role = Role.Button, onClickLabel = "Choose a file", onClick = onPick),
+    ) {
+        Column(
+            Modifier
+                .padding(bottom = 24.dp)
+                .fillMaxWidth()
+                .frostPanel(p, FrostShapes.Panel)
+                .padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 44.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            AccentChip("APK, APKS, XAPK, APKM")
+            Box(Modifier.padding(top = 14.dp, bottom = 10.dp).size(76.dp), Alignment.Center) {
+                Glyph(MarkTray, size = 76.dp, weight = 3.2.dp)
+                Glyph(
+                    "M12 4V13M8.5 9.5L12 13L15.5 9.5",
+                    Modifier.graphicsLayer {
+                        translationY = -26.dp.toPx() * (1f - drop.value)
+                        alpha = (drop.value * 2f).coerceIn(0f, 1f)
+                    },
+                    size = 76.dp, color = p.accentLine, weight = 3.2.dp,
                 )
             }
-            .border(1.dp, p.separator, shape)
-            .clickable(source, indication = null, role = Role.Button, onClickLabel = "Choose a file", onClick = onPick)
-            .padding(20.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(accent.copy(alpha = if (p.dark) 0.18f else 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.FileOpen, contentDescription = null, tint = accent, modifier = Modifier.size(26.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            Text(
-                "Browse",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(accent)
-                    .padding(horizontal = 18.dp, vertical = 9.dp),
+            FrostText("Install from a file", style = FrostType.Title.copy(fontSize = 20.sp))
+            FrostText(
+                "Pick an app file from anywhere on your phone.",
+                Modifier.padding(top = 3.dp), FrostType.Label, p.muted, TextAlign.Center, maxLines = 2,
             )
         }
-        Spacer(Modifier.height(18.dp))
-        Text("Install from a file", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Pick an app file from anywhere on your phone.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = p.secondaryLabel,
-            maxLines = 2,
-        )
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (format in PickFormats) {
-                Text(
-                    format,
-                    style = SectionLabelStyle.copy(letterSpacing = 0.8.sp),
-                    color = p.secondaryLabel,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(p.tertiaryFill)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                )
-            }
-        }
+        InkButton("Browse files", onPick, Modifier.align(Alignment.BottomCenter), icon = Line.Folder)
     }
 }
 
-private val PickFormats = listOf("APK", "APKS", "XAPK", "APKM")
-
-/** A backup in an inset grouped list, with an App Store–style "Install" pill. */
+/** A saved file, ready to install again. */
 @Composable
-private fun BackupRow(entry: HistoryEntry, first: Boolean, last: Boolean, onInstall: () -> Unit) {
-    val p = iosColors
-    val separator = p.separator
+private fun BackupRow(entry: HistoryEntry, onInstall: () -> Unit) {
+    val p = frost
     val fileSize = rememberFileSize(entry.sizeBytes)
     val bundle = packageFormat(entry.fileName)?.takeIf { it.accent }
     Row(
         Modifier
+            .rowPlace()
             .fillMaxWidth()
-            .clip(groupItemShape(first, last))
-            .background(cellColor())
-            .groupEdge(first, last, iosColors.separator)
-            .drawBehind {
-                if (!first) {
-                    val x = 72.dp.toPx()
-                    drawRect(separator, topLeft = Offset(x, 0f), size = Size(size.width - x, 0.5.dp.toPx()))
-                }
-            }
+            .frostPanel(p, FrostShapes.Row, 0.9f)
+            .clip(FrostShapes.Row)
             .clickable(onClick = onInstall)
-            .padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+            .heightIn(min = 66.dp)
+            .padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppIcon(entry.packageName, "${entry.packageName}@history", 42.dp, backupUri = entry.uri)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                entry.label,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            // One quiet line of facts; the format tag only for bundles, the less common case.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    listOfNotNull(
-                        versionLabel(entry.versionName).take(14),
-                        fileSize.takeIf { entry.sizeBytes > 0 },
-                        relativeTime(entry.time),
-                    ).joinToString("  ·  "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.secondaryLabel,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+        AppIcon(entry.packageName, "${entry.packageName}@history", 40.dp, backupUri = entry.uri)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f).padding(vertical = 10.dp), Arrangement.spacedBy(1.dp)) {
+            FrostText(entry.label)
+            // One quiet line of facts; the format only for bundles, the less common case.
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                FrostText(
+                    listOfNotNull(versionLabel(entry.versionName).take(14), fileSize.takeIf { entry.sizeBytes > 0 }).joinToString(" · "),
+                    Modifier.weight(1f, fill = false), FrostType.Meta, p.muted,
                 )
-                if (bundle != null) {
-                    Spacer(Modifier.width(6.dp))
-                    FormatTag(bundle)
-                }
+                if (bundle != null) FormatTag(bundle)
             }
         }
         Spacer(Modifier.width(10.dp))
         PillButton("Install", onClick = onInstall)
     }
 }
+
 // -------------------------------------------------------------------------------------------------
 // Install sheet — one compact card: the app in a header row, two quiet lines of facts, and the
 // actions. Every slot keeps its height in every state, so the sheet never resizes (a resize during
@@ -587,7 +504,7 @@ private fun AppHeader(state: InstallState, title: String?, subtitle: String?, on
 @Composable
 private fun SheetIcon(state: InstallState) {
     val p = iosColors
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = frost.accentLine
     val pkg = when (state) {
         is InstallState.Ready -> state.pkg
         is InstallState.Installing -> state.pkg
@@ -613,7 +530,7 @@ private fun SheetIcon(state: InstallState) {
         null
     }
     val track = p.tertiaryFill
-    val shape = RoundedCornerShape(IconSize * 0.26f)
+    val shape = remember { Squircle(IconSize * 0.35f) }
     Box(
         Modifier
             .size(IconBox)
@@ -635,15 +552,15 @@ private fun SheetIcon(state: InstallState) {
         Box(Modifier.size(IconSize)) {
             val icon = pkg?.icon
             when {
-                icon != null -> Image(icon, contentDescription = null, modifier = Modifier.fillMaxSize())
+                icon != null -> Image(icon, contentDescription = null, modifier = Modifier.fillMaxSize().clip(shape))
                 state is InstallState.Failed -> Box(
                     Modifier.fillMaxSize().clip(shape).background(p.tertiaryFill),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = p.secondaryLabel, modifier = Modifier.size(24.dp)) }
+                ) { Icon(LineIcons.Alert, contentDescription = null, tint = p.secondaryLabel, modifier = Modifier.size(24.dp)) }
                 pkg != null -> Box(
                     Modifier.fillMaxSize().clip(shape).background(p.tertiaryFill),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Android, contentDescription = null, tint = p.secondaryLabel, modifier = Modifier.size(24.dp)) }
+                ) { Icon(LineIcons.Box, contentDescription = null, tint = p.secondaryLabel, modifier = Modifier.size(24.dp)) }
                 else -> Placeholder(IconSize, IconSize, shape)
             }
         }
@@ -660,9 +577,9 @@ private fun SheetIcon(state: InstallState) {
                     .background(p.sheet)
                     .padding(2.5.dp)
                     .clip(CircleShape)
-                    .background(p.green),
+                    .background(p.good),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp)) }
+            ) { Icon(LineIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp)) }
         }
     }
 }
@@ -735,19 +652,19 @@ private fun defaultHint(detail: Detail): String? = when (detail) {
     }
 }
 
-/** A small capsule of fact: grey, or tinted with [tint]. */
+/** A small capsule of fact: grey, or in the accent when it is the one to notice. */
 @Composable
-private fun Tag(text: String, modifier: Modifier = Modifier, tint: Color? = null) {
+private fun Tag(text: String, modifier: Modifier = Modifier, accented: Boolean = false) {
     val p = iosColors
     Box(
         modifier
             .height(TagHeight)
             .clip(CircleShape)
-            .background(tint?.copy(alpha = if (p.dark) 0.16f else 0.10f) ?: p.tertiaryFill)
+            .background(if (accented) frost.accent else p.tertiaryFill)
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = MaterialTheme.typography.labelMedium, color = tint ?: p.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = if (accented) frost.onAccent else p.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -764,7 +681,7 @@ private fun FactTags(pkg: PackageToInstall) {
 
 /**
  * Already installed: "installed → new" where only the part of the new version that differs is
- * tinted (accent for an update, orange for an older one), and a tag naming the change. The same
+ * coloured, and a tag naming the change. The same
  * version shows once.
  */
 @Composable
@@ -777,13 +694,13 @@ private fun VersionCompare(pkg: PackageToInstall) {
     if (pkg.versionCode == installedCode) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Tag(toName, Modifier.weight(1f, fill = false))
-            Tag("Installed", tint = p.green)
+            Tag("Installed", accented = true)
             Tag(size)
         }
         return
     }
     val newer = pkg.versionCode > installedCode
-    val tint = if (newer) MaterialTheme.colorScheme.primary else p.orange
+    val tint = MaterialTheme.colorScheme.primary
     val split = changedFrom(fromName, toName)
     val versions = buildAnnotatedString {
         withStyle(SpanStyle(color = p.tertiaryLabel)) { append(fromName) }
@@ -794,7 +711,7 @@ private fun VersionCompare(pkg: PackageToInstall) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         FitText(versions, MaterialTheme.typography.titleSmall.copy(color = p.label), Modifier.weight(1f, fill = false), minSize = 11.sp)
         Spacer(Modifier.width(10.dp))
-        Tag(changeCaption(fromName, toName, newer), tint = tint)
+        Tag(changeCaption(fromName, toName, newer), accented = true)
         Spacer(Modifier.width(6.dp))
         Tag(size)
     }
@@ -851,7 +768,7 @@ private fun changeCaption(from: String, to: String, newer: Boolean): String {
     }
 }
 
-/** A status line: a small symbol (or a spinner while waiting) and the text in its colour. */
+/** A status line: a small coloured symbol (or a spinner while waiting), then the text. */
 @Composable
 private fun StatusLine(text: String, tone: Tone, maxLines: Int) {
     val colors = MaterialTheme.colorScheme
@@ -859,21 +776,21 @@ private fun StatusLine(text: String, tone: Tone, maxLines: Int) {
     val fg = when (tone) {
         Tone.Neutral -> p.secondaryLabel
         Tone.Accent -> colors.primary
-        Tone.Success -> p.green
-        Tone.Warning -> p.orange
+        Tone.Success -> p.good
+        Tone.Warning -> p.caution
     }
     Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         when (tone) {
             Tone.Neutral -> ActivityIndicator(size = 15.dp)
-            Tone.Success -> Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = fg, modifier = Modifier.size(17.dp))
-            Tone.Warning -> Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = fg, modifier = Modifier.size(17.dp))
+            Tone.Success -> Icon(LineIcons.Done, contentDescription = null, tint = fg, modifier = Modifier.size(17.dp))
+            Tone.Warning -> Icon(LineIcons.Warning, contentDescription = null, tint = fg, modifier = Modifier.size(17.dp))
             Tone.Accent -> Unit
         }
         if (tone != Tone.Accent) Spacer(Modifier.width(8.dp))
         Text(
             text,
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = fg,
+            color = if (tone == Tone.Neutral || tone == Tone.Accent) fg else p.label,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
         )
@@ -894,58 +811,31 @@ private fun Actions(ui: SheetUi) {
 }
 
 /**
- * The accent capsule. While busy it turns into a soft accent tint with the accent label; the ring
- * round the icon shows the progress.
+ * The ink capsule. While busy it turns to glass with an ink label; the ring round the icon shows
+ * the progress.
  */
 @Composable
 private fun MainButton(label: String, onClick: (() -> Unit)?, busy: Boolean, modifier: Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val p = iosColors
+    val p = frost
     val source = remember { MutableInteractionSource() }
-    val container by androidx.compose.animation.animateColorAsState(
-        if (busy) colors.primary.copy(alpha = if (p.dark) 0.16f else 0.10f) else colors.primary, label = "btnBg",
-    )
-    val content by androidx.compose.animation.animateColorAsState(
-        if (busy) colors.primary else colors.onPrimary, label = "btnFg",
-    )
+    val container by animateColorAsState(if (busy) p.chip else p.ink, label = "btnBg")
+    val content by animateColorAsState(if (busy) p.ink else p.onInk, label = "btnFg")
     Box(
         modifier
             .fillMaxHeight()
             .pressScale(source)
-            .clip(CircleShape)
+            .clip(FrostShapes.Pill)
             .drawBehind { drawRect(container) }
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(source, indication = null, role = Role.Button, onClick = onClick)
-                } else {
-                    Modifier
-                },
-            ),
+            .then(if (onClick != null) Modifier.clickable(source, indication = null, role = Role.Button, onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        AnimatedContent(label, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "btnText") { text ->
-            Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), color = content, maxLines = 1)
-        }
+        AnimatedContent(label, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "btnText") { FrostText(it, color = content) }
     }
 }
 
 @Composable
-private fun QuietButton(label: String, onClick: () -> Unit, modifier: Modifier) {
-    val p = iosColors
-    val source = remember { MutableInteractionSource() }
-    Box(
-        modifier
-            .fillMaxHeight()
-            .pressScale(source)
-            .clip(CircleShape)
-            .background(p.tertiaryFill)
-            .border(1.dp, p.separator, CircleShape)
-            .clickable(source, indication = null, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), color = p.label, maxLines = 1)
-    }
-}
+private fun QuietButton(label: String, onClick: () -> Unit, modifier: Modifier) =
+    SecondaryButton(label, onClick, modifier)
 
 @Composable
 private fun Placeholder(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, shape: androidx.compose.ui.graphics.Shape = CircleShape) {

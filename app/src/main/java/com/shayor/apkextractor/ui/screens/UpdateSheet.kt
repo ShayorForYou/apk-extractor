@@ -41,17 +41,19 @@ import com.shayor.apkextractor.data.NoteLine
 import com.shayor.apkextractor.data.parseReleaseNotes
 import com.shayor.apkextractor.ui.UpdateState
 import com.shayor.apkextractor.ui.UpdateViewModel
-import com.shayor.apkextractor.ui.components.AppLogo
 import com.shayor.apkextractor.ui.components.CloseButton
 import com.shayor.apkextractor.ui.components.InsetGroup
 import com.shayor.apkextractor.ui.components.IosSheet
+import com.shayor.apkextractor.ui.components.Mark
 import com.shayor.apkextractor.ui.components.PrimaryButton
 import com.shayor.apkextractor.ui.components.SecondaryButton
 import com.shayor.apkextractor.ui.components.SectionHeader
 import com.shayor.apkextractor.ui.components.rememberFileSize
 import com.shayor.apkextractor.ui.components.rememberIosSheetState
+import com.shayor.apkextractor.ui.theme.frost
 import com.shayor.apkextractor.ui.theme.iosColors
 import kotlinx.coroutines.launch
+
 
 /**
  * A new version of APK Extractor: what's new, and one button that downloads and installs it. The
@@ -76,19 +78,19 @@ fun UpdateSheet(vm: UpdateViewModel) {
                 .padding(top = 8.dp, bottom = 22.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AppLogo(size = 56.dp)
+                Mark(52.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Update Available", style = MaterialTheme.typography.titleLarge)
+                    Text("Update available", style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(2.dp))
                     val size = rememberFileSize(release.sizeBytes)
                     Text(
                         buildAnnotatedString {
-                            append("v${BuildConfig.VERSION_NAME}  →  ")
+                            append("v${BuildConfig.VERSION_NAME} → ")
                             withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)) {
                                 append("v${release.version}")
                             }
-                            if (release.sizeBytes > 0) append("  ·  $size")
+                            if (release.sizeBytes > 0) append(" · $size")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = p.secondaryLabel,
@@ -100,7 +102,7 @@ fun UpdateSheet(vm: UpdateViewModel) {
 
             val notes = remember(release.notes) { parseReleaseNotes(release.notes) }
             if (notes.isNotEmpty()) {
-                SectionHeader("Release notes", top = 18.dp)
+                SectionHeader("What's new", top = 18.dp)
                 InsetGroup {
                     Column(
                         Modifier
@@ -124,7 +126,7 @@ fun UpdateSheet(vm: UpdateViewModel) {
                     is UpdateState.Failed -> found.message
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = if (found is UpdateState.Failed) p.orange else p.tertiaryLabel,
+                color = if (found is UpdateState.Failed) p.label else p.tertiaryLabel,
                 minLines = 2,
                 maxLines = 2,
                 modifier = Modifier
@@ -150,7 +152,7 @@ fun UpdateSheet(vm: UpdateViewModel) {
                     is UpdateState.NeedsPermission -> {
                         SecondaryButton("Later", onClick = close, modifier = left)
                         Spacer(gap)
-                        PrimaryButton("Allow Installs", onClick = vm::allowInstalls, modifier = right)
+                        PrimaryButton("Allow installs", onClick = vm::allowInstalls, modifier = right)
                     }
                     is UpdateState.Installing -> if (found.waitingForUser) {
                         SecondaryButton("Cancel", onClick = vm::cancel, modifier = left)
@@ -162,7 +164,7 @@ fun UpdateSheet(vm: UpdateViewModel) {
                     is UpdateState.Failed -> {
                         SecondaryButton("Website", onClick = vm::openPage, modifier = left)
                         Spacer(gap)
-                        PrimaryButton("Try Again", onClick = vm::update, modifier = right)
+                        PrimaryButton("Try again", onClick = vm::update, modifier = right)
                     }
                 }
             }
@@ -173,7 +175,7 @@ fun UpdateSheet(vm: UpdateViewModel) {
 /** The Update button while it works: an accent tint that fills up. The fill moves in the draw phase only. */
 @Composable
 private fun ProgressPill(progress: Float, label: String, modifier: Modifier) {
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = frost.accentLine
     val fill = animateFloatAsState(progress, spring(dampingRatio = 1f, stiffness = 200f), label = "download")
     val dark = iosColors.dark
     Box(
@@ -184,7 +186,7 @@ private fun ProgressPill(progress: Float, label: String, modifier: Modifier) {
             .drawBehind { drawRect(accent.copy(alpha = if (dark) 0.34f else 0.24f), size = Size(size.width * fill.value, size.height)) },
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = accent, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = frost.ink, maxLines = 1)
     }
 }
 
@@ -216,7 +218,7 @@ private fun Note(line: NoteLine, first: Boolean) {
                     .padding(top = 6.dp)
                     .size(5.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(frost.accentLine),
             )
             Spacer(Modifier.width(10.dp))
             Text(text, style = MaterialTheme.typography.bodySmall, color = p.secondaryLabel)

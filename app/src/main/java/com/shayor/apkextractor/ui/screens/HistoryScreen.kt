@@ -1,42 +1,32 @@
 package com.shayor.apkextractor.ui.screens
 
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.border
-import androidx.compose.material.icons.rounded.Android
-import com.shayor.apkextractor.ui.components.SectionLabelStyle
-import com.shayor.apkextractor.ui.components.groupEdge
+import android.text.format.DateUtils
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -44,6 +34,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,74 +43,126 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.shayor.apkextractor.data.ApkExporter
 import com.shayor.apkextractor.data.HistoryEntry
 import com.shayor.apkextractor.ui.MainViewModel
+import com.shayor.apkextractor.ui.components.AccentChip
 import com.shayor.apkextractor.ui.components.AppIcon
-import com.shayor.apkextractor.ui.components.EmptyState
+import com.shayor.apkextractor.ui.components.BareIconButton
 import com.shayor.apkextractor.ui.components.FormatTag
-import com.shayor.apkextractor.ui.components.GlassTopBar
+import com.shayor.apkextractor.ui.components.FrostEmpty
+import com.shayor.apkextractor.ui.components.FrostIconButton
+import com.shayor.apkextractor.ui.components.FrostPill
+import com.shayor.apkextractor.ui.components.FrostText
+import com.shayor.apkextractor.ui.components.Glyph
+import com.shayor.apkextractor.ui.components.InkButton
+import com.shayor.apkextractor.ui.components.Line
+import com.shayor.apkextractor.ui.components.Mark
 import com.shayor.apkextractor.ui.components.PackageFormat
+import com.shayor.apkextractor.ui.components.PageHeader
+import com.shayor.apkextractor.ui.components.PanelHead
+import com.shayor.apkextractor.ui.components.PanelHeadPill
+import com.shayor.apkextractor.ui.components.PanelMargin
+import com.shayor.apkextractor.ui.components.PanelPadding
+import com.shayor.apkextractor.ui.components.PanelTail
 import com.shayor.apkextractor.ui.components.PillButton
-import com.shayor.apkextractor.ui.components.PrimaryButton
-import com.shayor.apkextractor.ui.components.TonalIconButton
-import com.shayor.apkextractor.ui.components.cellColor
-import com.shayor.apkextractor.ui.components.glassSource
-import com.shayor.apkextractor.ui.components.groupItemShape
+import com.shayor.apkextractor.ui.components.PillHalf
+import com.shayor.apkextractor.ui.components.PillTitle
+import com.shayor.apkextractor.ui.components.RoomLight
+import com.shayor.apkextractor.ui.components.RowGap
+import com.shayor.apkextractor.ui.components.fadeTop
+import com.shayor.apkextractor.ui.components.frostPanel
+import com.shayor.apkextractor.ui.components.frostSections
+import com.shayor.apkextractor.ui.components.frostSource
+import com.shayor.apkextractor.ui.components.frostTile
 import com.shayor.apkextractor.ui.components.packageFormat
-import com.shayor.apkextractor.ui.components.pressScale
 import com.shayor.apkextractor.ui.components.relativeTime
 import com.shayor.apkextractor.ui.components.rememberFileSize
 import com.shayor.apkextractor.ui.components.rememberKeyboardPadding
-import com.shayor.apkextractor.ui.components.scrolledUnderBar
-import com.shayor.apkextractor.ui.components.topBarHeight
-import kotlinx.coroutines.launch
+import com.shayor.apkextractor.ui.components.rowPlace
 import com.shayor.apkextractor.ui.components.versionLabel
-import com.shayor.apkextractor.ui.theme.iosColors
+import com.shayor.apkextractor.ui.theme.FrostShapes
+import com.shayor.apkextractor.ui.theme.FrostType
+import com.shayor.apkextractor.ui.theme.frost
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
-/** Where row text starts (16 + 44dp icon + 14), so dividers and older versions line up under it. */
-private val TextInset = 74.dp
 
-/** One line of the history list: an app's card is its newest file, a toggle, and its older versions. */
+/** How far older versions sit in from their app's row. */
+private val VersionInset = 28.dp
+
+/** One item of the list. Each day is a panel: its name, then its apps, each with any older versions. */
 private sealed interface HistoryItem {
     val key: String
-    val first: Boolean
-    val last: Boolean
 
-    class Latest(val entry: HistoryEntry, override val first: Boolean, override val last: Boolean) : HistoryItem {
+    class Head(val title: String) : HistoryItem {
+        override val key = "head:$title"
+    }
+
+    class Latest(val entry: HistoryEntry) : HistoryItem {
         // Keyed by the entry, not the app: rows remember their swipe state per key, and a per-app
         // key would hand a just-swiped-away state to the next version (or to an undo).
         override val key = "app:${entry.id}"
     }
 
-    class Toggle(val pkg: String, val count: Int, val open: Boolean, override val last: Boolean) : HistoryItem {
+    class Toggle(val pkg: String, val count: Int, val open: Boolean) : HistoryItem {
         override val key = "toggle:$pkg"
-        override val first = false
     }
 
-    class Version(val entry: HistoryEntry, override val last: Boolean) : HistoryItem {
+    class Version(val entry: HistoryEntry) : HistoryItem {
         override val key = "v:${entry.id}"
-        override val first = false
+    }
+
+    class Tail(day: String) : HistoryItem {
+        override val key = "tail:$day"
+    }
+}
+
+/** "Today", "Yesterday", the weekday within a week, then the month: the shelf a file is on. */
+private fun shelfOf(time: Long, now: Long = System.currentTimeMillis(), zone: TimeZone = TimeZone.getDefault()): String {
+    fun day(t: Long) = Math.floorDiv(t + zone.getOffset(t), DateUtils.DAY_IN_MILLIS)
+    val ago = day(now) - day(time)
+    fun format(pattern: String) = SimpleDateFormat(pattern, Locale.getDefault()).format(Date(time))
+    return when {
+        ago <= 0 -> "Today"
+        ago == 1L -> "Yesterday"
+        ago < 7 -> format("EEEE")
+        else -> {
+            val year = SimpleDateFormat("yyyy", Locale.getDefault())
+            format(if (year.format(Date(time)) == year.format(Date(now))) "LLLL" else "LLLL yyyy")
+        }
     }
 }
 
 /**
- * Saved files, one card per app (its newest file). Apps saved more than once — by hand or by
- * auto-backup — list their older versions inside the card, each of which can be installed again.
+ * Saved files, by the day each app was last saved. Apps saved more than once — by hand or by
+ * auto-backup — list their older versions under the newest, each of which can be installed again.
  */
 @Composable
 fun HistoryScreen(
@@ -148,7 +191,6 @@ fun HistoryScreen(
     val groups = remember(shown) { shown.groupBy { it.packageName }.values.toList() }
     var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
     val listState = rememberLazyListState()
-    val collapsed by listState.scrolledUnderBar()
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     val missingIds by vm.missingIds.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -157,161 +199,127 @@ fun HistoryScreen(
         scope.launch { if (vm.ensureReadable(entry)) onInstall(entry) }
     }
 
-    val items = remember(groups, expanded, searching) {
+    val items = remember(groups, expanded, searching, shown.size) {
         buildList {
-            groups.forEach { group ->
-                val latest = group.first()
-                val pkg = latest.packageName
-                val older = group.size - 1
-                // While searching, every match is in view: each app's card is open.
-                val open = searching || pkg in expanded
-                add(HistoryItem.Latest(latest, first = true, last = older == 0))
-                if (older > 0) {
-                    add(HistoryItem.Toggle(pkg, older, open, last = !open))
-                    if (open) group.drop(1).forEachIndexed { i, e -> add(HistoryItem.Version(e, last = i == older - 1)) }
+            val shelves = if (searching) {
+                mapOf((if (shown.size == 1) "1 result" else "${shown.size} results") to groups)
+            } else {
+                groups.groupBy { shelfOf(it.first().time) }
+            }
+            for ((title, apps) in shelves) {
+                if (apps.isEmpty()) continue
+                add(HistoryItem.Head(title))
+                for (group in apps) {
+                    val pkg = group.first().packageName
+                    // While searching, every match is in view.
+                    val open = searching || pkg in expanded
+                    add(HistoryItem.Latest(group.first()))
+                    if (group.size > 1) {
+                        add(HistoryItem.Toggle(pkg, group.size - 1, open))
+                        if (open) group.drop(1).forEach { add(HistoryItem.Version(it)) }
+                    }
                 }
+                add(HistoryItem.Tail(title))
             }
         }
     }
 
+    val p = frost
+    val statusBar = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
     // The list ends above the keyboard while the search field is up.
-    val listPadding = rememberKeyboardPadding(
-        top = topBarHeight() + 4.dp,
-        bottom = contentPadding.calculateBottomPadding(),
-        horizontal = 16.dp,
-    )
-    val titleHighlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+    val listPadding = rememberKeyboardPadding(top = statusBar + 8.dp, bottom = contentPadding.calculateBottomPadding(), horizontal = PanelMargin)
+    val titleHighlight = p.accentLine.copy(alpha = 0.35f)
+    val settings by vm.settings.collectAsStateWithLifecycle()
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().frostSource(RoomLight.History).clipToBounds()) {
         LazyColumn(
             state = listState,
             contentPadding = listPadding,
-            modifier = Modifier
-                .fillMaxSize()
-                .glassSource(),
+            modifier = Modifier.fillMaxSize().fadeTop(statusBar).frostSections(p, listState, firstHead = 1),
         ) {
-            item(key = "summary") {
-                Text(
-                    when {
-                        searching -> if (shown.size == 1) "1 RESULT" else "${shown.size} RESULTS"
-                        entries.isEmpty() -> ""
-                        entries.size == 1 -> "1 SAVED FILE"
-                        groups.size == entries.size -> "${entries.size} SAVED FILES"
-                        groups.size == 1 -> "${entries.size} SAVED VERSIONS OF ${groups[0].first().label.uppercase()}"
-                        else -> "${entries.size} SAVED FILES FROM ${groups.size} APPS"
-                    },
-                    style = SectionLabelStyle,
-                    color = iosColors.tertiaryLabel,
-                    modifier = Modifier.padding(start = 6.dp, top = 14.dp, bottom = 8.dp),
-                )
+            item(key = "top", contentType = "top") {
+                Column {
+                    if (!searching) {
+                        PageHeader("History", Line.History) {
+                            if (entries.isNotEmpty()) FrostIconButton(Line.Trash, "Clear history", onClick = { confirmClear = true })
+                        }
+                        if (entries.isNotEmpty()) {
+                            Shelf(
+                                entries = entries,
+                                location = entries.first().location,
+                                // Every file is saved to one folder: the newest file's is where new ones go too.
+                                onOpenFolder = { vm.openFolder(entries.first().treeUri) },
+                            )
+                            val gone = entries.count { it.id in missingIds }
+                            if (gone > 0) MissingBanner(gone, onRemove = vm::removeMissing)
+                            Spacer(Modifier.height(6.dp))
+                        }
+                    } else if (shown.isEmpty()) {
+                        FrostEmpty(Line.Search, "No results", "No saved file matches “$term”", "Clear search") { onQueryChange("") }
+                    }
+                }
             }
-            val gone = entries.count { it.id in missingIds }
-            if (gone > 0 && !searching) {
-                item(key = "missing") { MissingBanner(gone, onRemove = vm::removeMissing) }
-            }
-            if (searching && shown.isEmpty()) {
-                item(key = "noResults") {
-                    EmptyState(
-                        icon = Icons.Rounded.SearchOff,
-                        title = "No Results",
-                        message = "No saved file matches “$term”",
-                    ) { PrimaryButton("Clear Search", onClick = { onQueryChange("") }, height = 44.dp) }
+            items(
+                items,
+                key = { it.key },
+                contentType = {
+                    when (it) {
+                        is HistoryItem.Head -> PanelHead
+                        is HistoryItem.Tail -> PanelTail
+                        else -> it::class
+                    }
+                },
+            ) { item ->
+                when (item) {
+                    is HistoryItem.Head -> PanelHeadPill { FrostPill { PillTitle(item.title) } }
+
+                    is HistoryItem.Latest -> SwipeToRemove(
+                        onRemove = { vm.deleteSaved(item.entry) },
+                        modifier = Modifier.animateItem().rowPlace(),
+                    ) {
+                        HistoryRow(
+                            entry = item.entry,
+                            title = remember(item.entry.label, term, titleHighlight) { highlight(item.entry.label, term, titleHighlight) },
+                            missing = item.entry.id in missingIds,
+                            onInstall = { install(item.entry) },
+                            onShare = { vm.shareHistory(item.entry) },
+                        )
+                    }
+
+                    is HistoryItem.Toggle -> VersionsToggle(
+                        count = item.count,
+                        open = item.open,
+                        onClick = { expanded = if (item.open) expanded - item.pkg else expanded + item.pkg },
+                        modifier = Modifier.animateItem(),
+                    )
+
+                    is HistoryItem.Version -> SwipeToRemove(
+                        onRemove = { vm.deleteSaved(item.entry) },
+                        modifier = Modifier.animateItem().rowPlace().padding(start = VersionInset),
+                    ) {
+                        VersionRow(
+                            entry = item.entry,
+                            missing = item.entry.id in missingIds,
+                            onInstall = { install(item.entry) },
+                            onShare = { vm.shareHistory(item.entry) },
+                        )
+                    }
+
+                    is HistoryItem.Tail -> Spacer(Modifier.height(PanelPadding - RowGap))
                 }
             }
             if (shown.isNotEmpty()) {
-                itemsIndexed(items, key = { _, it -> it.key }) { i, item ->
-                    val shape = groupItemShape(item.first, item.last)
-                    when (item) {
-                        is HistoryItem.Latest -> SwipeToRemove(
-                            onRemove = { vm.deleteSaved(item.entry) },
-                            shape = shape,
-                            modifier = Modifier
-                                .animateItem()
-                                .padding(top = if (i > 0) 14.dp else 0.dp)
-                                .groupEdge(item.first, item.last, iosColors.separator),
-                        ) {
-                            HistoryRow(
-                                entry = item.entry,
-                                title = remember(item.entry.label, term, titleHighlight) {
-                                    highlight(item.entry.label, term, titleHighlight)
-                                },
-                                missing = item.entry.id in missingIds,
-                                onInstall = { install(item.entry) },
-                                onShare = { vm.shareHistory(item.entry) },
-                            )
-                        }
-
-                        is HistoryItem.Toggle -> VersionsToggle(
-                            count = item.count,
-                            open = item.open,
-                            shape = shape,
-                            onClick = { expanded = if (item.open) expanded - item.pkg else expanded + item.pkg },
-                            modifier = Modifier.animateItem().groupEdge(item.first, item.last, iosColors.separator),
-                        )
-
-                        is HistoryItem.Version -> SwipeToRemove(
-                            onRemove = { vm.deleteSaved(item.entry) },
-                            shape = shape,
-                            modifier = Modifier.animateItem().groupEdge(item.first, item.last, iosColors.separator),
-                        ) {
-                            VersionRow(
-                                entry = item.entry,
-                                missing = item.entry.id in missingIds,
-                                onInstall = { install(item.entry) },
-                                onShare = { vm.shareHistory(item.entry) },
-                            )
-                        }
-                    }
-                }
-                item(key = "hint") {
-                    Text(
-                        "Swipe a file to delete it.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = iosColors.secondaryLabel,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                item(key = "hint", contentType = "hint") { FrostText("Swipe a file to delete it.", Modifier.fillMaxWidth().padding(top = 14.dp), FrostType.Meta, p.muted, TextAlign.Center) }
             }
         }
 
         if (entries.isEmpty()) {
-            // Centred in the space between the top bar and the tab bar.
+            // Centred in the space between the header and the tab bar.
             Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(top = topBarHeight(), bottom = contentPadding.calculateBottomPadding()),
+                Modifier.fillMaxSize().padding(top = statusBar + 72.dp, bottom = contentPadding.calculateBottomPadding()),
                 contentAlignment = Alignment.Center,
-            ) {
-                val settings by vm.settings.collectAsStateWithLifecycle()
-                HistoryEmpty(
-                    location = settings.outputFolderName ?: com.shayor.apkextractor.data.ApkExporter.DEFAULT_LOCATION,
-                    onBrowseApps = onBrowseApps,
-                )
-            }
+            ) { HistoryEmpty(settings.outputFolderName ?: ApkExporter.DEFAULT_LOCATION, onBrowseApps) }
         }
-
-        GlassTopBar(
-            "History",
-            collapsed = collapsed,
-            actions = if (entries.isNotEmpty()) {
-                {
-                    // Every file is saved to one folder: the newest file's is where new ones go too.
-                    TonalIconButton(
-                        Icons.Rounded.FolderOpen,
-                        "Open folder",
-                        onClick = { vm.openFolder(entries.first().treeUri) },
-                        size = 32.dp,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    ClearAllButton(onClick = { confirmClear = true })
-                }
-            } else {
-                null
-            },
-        )
     }
 
     if (confirmClear && entries.isNotEmpty()) {
@@ -327,40 +335,72 @@ fun HistoryScreen(
     }
 }
 
-/**
- * Clear All, as a soft red pill the height of the folder button beside it: it reads as the
- * destructive one of the pair without shouting (the sheet it opens asks before anything goes).
- */
+/** Everything saved, in one number, and which apps take up the room. */
 @Composable
-private fun ClearAllButton(onClick: () -> Unit) {
-    val p = iosColors
-    val source = remember { MutableInteractionSource() }
-    Row(
-        Modifier
-            .height(32.dp)
-            .pressScale(source, 0.92f)
-            .clip(CircleShape)
-            .background(p.red.copy(alpha = if (p.dark) 0.16f else 0.10f))
-            .border(1.dp, p.red.copy(alpha = if (p.dark) 0.28f else 0.22f), CircleShape)
-            .clickable(source, indication = null, role = Role.Button, onClick = onClick)
-            .padding(start = 10.dp, end = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = p.red, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(5.dp))
-        Text("Clear All", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = p.red)
+private fun Shelf(entries: List<HistoryEntry>, location: String, onOpenFolder: () -> Unit) {
+    val p = frost
+    // The biggest apps first; whatever is past the fourth shares the last piece of the bar.
+    val apps = remember(entries) {
+        entries.groupBy { it.packageName }.values
+            .map { files -> files.first().label to files.sumOf { it.sizeBytes.coerceAtLeast(0) } }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+    }
+    val total = remember(apps) { apps.sumOf { it.second } }
+    Box {
+        Column(
+            Modifier
+                .padding(bottom = PillHalf)
+                .fillMaxWidth()
+                .frostPanel(p, FrostShapes.Panel)
+                .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 34.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            AccentChip(if (entries.size == 1) "1 file" else "${entries.size} files")
+            FrostText(rememberFileSize(total), style = FrostType.Hero)
+            FrostText("in $location", style = FrostType.Label, color = p.muted)
+            if (apps.size > 1) {
+                Spacer(Modifier.height(18.dp))
+                SpaceBar(remember(apps) { apps.take(4).map { it.second } + listOf(apps.drop(4).sumOf { it.second }) })
+                Spacer(Modifier.height(8.dp))
+                val biggest = apps.first()
+                FrostText("${biggest.first} takes the most, ${rememberFileSize(biggest.second)}", style = FrostType.Meta, color = p.muted)
+            }
+        }
+        FrostPill(Modifier.align(Alignment.BottomCenter), onClick = onOpenFolder) {
+            Glyph(Line.Folder, size = 15.dp)
+            FrostText("Open folder", style = FrostType.Meta)
+        }
     }
 }
 
-private val AutoTag = PackageFormat("AUTO", "Saved by auto-backup", accent = false)
-
-/** Hairline at the top of a row that isn't the first of its card. */
-private fun Modifier.topDivider(color: Color, inset: Dp) = drawBehind {
-    val x = inset.toPx()
-    drawRect(color, topLeft = Offset(x, 0f), size = Size(size.width - x, 0.5.dp.toPx()))
+/** One bar, a piece per app in proportion to its size, from ink through the accent to grey. */
+@Composable
+private fun SpaceBar(sizes: List<Long>) {
+    val p = frost
+    val colors = listOf(p.ink, p.accentLine, p.accent, p.muted.copy(alpha = 0.55f), p.muted.copy(alpha = 0.28f))
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, spring(dampingRatio = 1f, stiffness = 120f)) }
+    Canvas(Modifier.fillMaxWidth().height(8.dp)) {
+        val total = sizes.sum().toFloat().takeIf { it > 0f } ?: return@Canvas
+        val gap = 3.dp.toPx()
+        val least = size.height // even the smallest piece stays a visible dot
+        val shown = sizes.count { it > 0 }
+        val room = size.width - gap * (shown - 1) - least * shown
+        val round = CornerRadius(size.height / 2)
+        var x = 0f
+        sizes.forEachIndexed { i, bytes ->
+            if (bytes <= 0) return@forEachIndexed
+            val width = (least + room * (bytes / total)) * grow.value
+            drawRoundRect(colors[i], Offset(x, 0f), Size(width, size.height), round)
+            x += width + gap
+        }
+    }
 }
 
-/** An app's newest saved file, at the top of its card. Same actions as its older versions. */
+private val AutoTag = PackageFormat("Auto", "Saved by auto-backup", accent = false)
+
+/** An app's newest saved file. */
 @Composable
 private fun HistoryRow(
     entry: HistoryEntry,
@@ -370,25 +410,16 @@ private fun HistoryRow(
     onInstall: () -> Unit,
     onShare: () -> Unit,
 ) {
-    val p = iosColors
+    val p = frost
     Row(
-        Modifier
-            .fillMaxWidth()
-            .background(cellColor())
-            .padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().frostPanel(p, FrostShapes.Row, 0.9f).heightIn(min = 72.dp).padding(start = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppIcon(entry.packageName, "${entry.packageName}@history", 44.dp, backupUri = entry.uri)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            VersionLine(entry, MaterialTheme.typography.bodySmall, p.secondaryLabel)
-            Spacer(Modifier.height(3.dp))
+        AppIcon(entry.packageName, "${entry.packageName}@history", 40.dp, backupUri = entry.uri)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f).padding(vertical = 10.dp), Arrangement.spacedBy(1.dp)) {
+            Text(title, color = p.ink, style = FrostType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            VersionLine(entry, p.muted)
             if (missing) MissingLine() else MetaLine(entry)
         }
         if (!missing) RowActions(entry, onInstall = onInstall, onShare = onShare)
@@ -396,50 +427,36 @@ private fun HistoryRow(
 }
 
 @Composable
-private fun VersionsToggle(count: Int, open: Boolean, shape: Shape, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val p = iosColors
-    val rotation by animateFloatAsState(if (open) 90f else 0f, spring(dampingRatio = 0.8f, stiffness = 500f), label = "chevron")
+private fun VersionsToggle(count: Int, open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val p = frost
+    val rotation by animateFloatAsState(if (open) 180f else 0f, spring(dampingRatio = 0.8f, stiffness = 500f), label = "chevron")
     Row(
         modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(cellColor())
-            .topDivider(p.separator, TextInset)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = TextInset, end = 12.dp, top = 11.dp, bottom = 11.dp),
+            .rowPlace()
+            .padding(start = VersionInset)
+            .clip(FrostShapes.Tile)
+            .clickable(role = Role.Button, onClickLabel = if (open) "Hide older versions" else "Show older versions", onClick = onClick)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            if (count == 1) "1 Older Version" else "$count Older Versions",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = if (open) "Hide older versions" else "Show older versions",
-            tint = p.tertiaryLabel,
-            modifier = Modifier
-                .size(22.dp)
-                .graphicsLayer { rotationZ = rotation },
-        )
+        FrostText(if (count == 1) "1 older version" else "$count older versions", style = FrostType.Label, color = p.link)
+        Glyph(Line.Down, Modifier.graphicsLayer { rotationZ = rotation }, size = 14.dp, color = p.link)
     }
 }
 
-/** An older saved version of an app, inside its app's card. */
+/** An older saved version of an app, set in under its row. */
 @Composable
 private fun VersionRow(entry: HistoryEntry, missing: Boolean, onInstall: () -> Unit, onShare: () -> Unit) {
-    val p = iosColors
+    val p = frost
     Row(
-        Modifier
-            .fillMaxWidth()
-            .background(cellColor())
-            .topDivider(p.separator, TextInset)
-            .padding(start = TextInset, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().frostPanel(p, FrostShapes.Row, 0.6f).heightIn(min = 58.dp).padding(start = 14.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            VersionLine(entry, MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), p.label)
+        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            VersionLine(entry, p.ink)
             if (missing) MissingLine() else MetaLine(entry)
         }
         if (!missing) RowActions(entry, onInstall = onInstall, onShare = onShare)
@@ -449,246 +466,137 @@ private fun VersionRow(entry: HistoryEntry, missing: Boolean, onInstall: () -> U
 /** The share and install buttons of a row whose file is there. */
 @Composable
 private fun RowActions(entry: HistoryEntry, onInstall: () -> Unit, onShare: () -> Unit) {
-    Spacer(Modifier.width(8.dp))
-    TonalIconButton(Icons.Rounded.Share, "Share ${entry.fileName}", onClick = onShare, size = 30.dp)
-    Spacer(Modifier.width(8.dp))
+    BareIconButton(Line.Share, "Share ${entry.fileName}", onClick = onShare)
     PillButton("Install", onClick = onInstall)
 }
 
-/** Replaces a row's details when its file is gone. Only Delete (swipe) and Remove Missing apply. */
+/** Replaces a row's details when its file is gone. Only Delete (swipe) and Remove apply. */
 @Composable
-private fun MissingLine() {
-    Text(
-        "File missing from its folder",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
+private fun MissingLine() = FrostText("File missing from its folder", style = FrostType.Meta, color = frost.red)
 
 /** Above the list when saved files are gone: says so, and takes them off History in one step. */
 @Composable
 private fun MissingBanner(count: Int, onRemove: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(groupItemShape(true, true))
-                .background(cellColor())
-                .groupEdge(true, true, iosColors.separator)
-                .padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (count == 1) "1 saved file is missing" else "$count saved files are missing",
-                style = MaterialTheme.typography.bodyMedium,
-                color = iosColors.label,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                "Remove",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clickable(role = Role.Button, onClick = onRemove)
-                    .padding(start = 12.dp),
-            )
-        }
+    val p = frost
+    Row(
+        Modifier.padding(top = 8.dp).fillMaxWidth().frostPanel(p, FrostShapes.Row).heightIn(min = 56.dp).padding(start = 16.dp, end = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph(Line.Warning, size = 20.dp, color = p.red)
+        FrostText(if (count == 1) "1 saved file is missing" else "$count saved files are missing", Modifier.weight(1f), FrostType.Label, maxLines = 2)
+        PillButton("Remove", onClick = onRemove)
     }
 }
 
-/** "v1.5.0 · 20 MB": the version in [style], the size always plain and grey. */
+/** "v1.5.0 · 20 MB": the version in [color], the size always quiet. */
 @Composable
-private fun VersionLine(entry: HistoryEntry, style: TextStyle, color: Color) {
+private fun VersionLine(entry: HistoryEntry, color: Color) {
     val size = rememberFileSize(entry.sizeBytes)
-    val muted = iosColors.secondaryLabel
+    val muted = frost.muted
     Text(
-        androidx.compose.ui.text.buildAnnotatedString {
+        buildAnnotatedString {
             append(versionLabel(entry.versionName))
-            if (entry.sizeBytes > 0) {
-                withStyle(androidx.compose.ui.text.SpanStyle(color = muted, fontWeight = FontWeight.Normal)) {
-                    append("  ·  $size")
-                }
-            }
+            if (entry.sizeBytes > 0) withStyle(SpanStyle(color = muted)) { append(" · $size") }
         },
-        style = style,
+        style = FrostType.Meta,
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
-/** When it was saved, and what kind of file (APK / APKS, AUTO for auto-backups). */
+/** When it was saved, and what kind of file (APK, APKS; Auto for auto-backups). */
 @Composable
 private fun MetaLine(entry: HistoryEntry) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            relativeTime(entry.time),
-            style = MaterialTheme.typography.labelMedium,
-            color = iosColors.secondaryLabel,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        packageFormat(entry.fileName)?.let {
-            Spacer(Modifier.width(6.dp))
-            FormatTag(it)
-        }
-        if (entry.auto) {
-            Spacer(Modifier.width(4.dp))
-            FormatTag(AutoTag)
-        }
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+        FrostText(relativeTime(entry.time), Modifier.weight(1f, fill = false), FrostType.Meta, frost.muted)
+        packageFormat(entry.fileName)?.let { FormatTag(it) }
+        if (entry.auto) FormatTag(AutoTag)
     }
 }
 
-/** iOS swipe-to-delete: the row slides away over a red "Delete" action. */
+/** Swipe either way to delete: the gap the row leaves fills with red, since the row is see-through. */
 @Composable
-private fun SwipeToRemove(
-    onRemove: () -> Unit,
-    shape: Shape,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val p = iosColors
+private fun SwipeToRemove(onRemove: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val p = frost
     val dismiss = rememberSwipeToDismissBoxState()
     LaunchedEffect(dismiss.currentValue) {
         if (dismiss.currentValue != SwipeToDismissBoxValue.Settled) onRemove()
     }
+    // How far the row is from its place; read only while drawing.
+    fun offset() = runCatching { dismiss.requireOffset() }.getOrDefault(0f)
+    var rowWidth by remember { mutableFloatStateOf(0f) }
     SwipeToDismissBox(
         state = dismiss,
-        modifier = modifier.clip(shape),
+        modifier = modifier.onSizeChanged { rowWidth = it.width.toFloat() },
         backgroundContent = {
-            val fromStart = dismiss.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            Row(
-                Modifier
-                    .fillMaxSize()
-                    .background(p.red)
-                    .padding(horizontal = 22.dp),
-                horizontalArrangement = if (fromStart) Arrangement.Start else Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    val x = offset()
+                    val gap = Size((abs(x) - 6.dp.toPx()).coerceAtLeast(0f), size.height)
+                    if (gap.width <= 0f) return@drawBehind
+                    val path = Path().apply { addOutline(FrostShapes.Row.createOutline(gap, layoutDirection, this@drawBehind)) }
+                    translate(left = if (x > 0) 0f else size.width - gap.width) { drawPath(path, p.red) }
+                },
+                Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Delete, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Delete", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                Glyph(
+                    Line.Trash,
+                    Modifier.graphicsLayer {
+                        val x = offset()
+                        val gap = abs(x) - 6.dp.toPx()
+                        translationX = if (x > 0) (gap - rowWidth) / 2 else (rowWidth - gap) / 2
+                        alpha = ((gap - 30.dp.toPx()) / 20.dp.toPx()).coerceIn(0f, 1f)
+                    },
+                    size = 20.dp,
+                    color = if (p.dark) p.onInk else Color.White,
+                    weight = 1.5.dp,
+                )
             }
         },
     ) { content() }
 }
 
-
-// -------------------------------------------------------------------------------------------------
-// Empty history
-// -------------------------------------------------------------------------------------------------
-
-/**
- * Nothing saved yet: a small fan of file cards over a soft accent glow (the side cards open out
- * once, on a spring, when the screen first shows; nothing loops), a title, what History is for,
- * the way to start, and where files will be saved.
- */
+/** Nothing saved yet: what History is for, the way to start, and where files will go. */
 @Composable
 private fun HistoryEmpty(location: String, onBrowseApps: () -> Unit) {
-    val p = iosColors
-    val accent = MaterialTheme.colorScheme.primary
-    val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) {
-        reveal.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 260f))
-    }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 36.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        val glow = accent.copy(alpha = if (p.dark) 0.20f else 0.12f)
-        Box(
-            Modifier
-                .size(width = 200.dp, height = 150.dp)
-                .drawBehind {
-                    drawCircle(
-                        androidx.compose.ui.graphics.Brush.radialGradient(listOf(glow, Color.Transparent), center = center, radius = size.width * 0.55f),
-                        radius = size.width * 0.55f,
-                    )
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            FileCard(Modifier.graphicsLayer {
-                val t = reveal.value
-                rotationZ = -12f * t
-                translationX = -30.dp.toPx() * t
-                translationY = 6.dp.toPx() * t
-                alpha = 0.55f * t.coerceIn(0f, 1f)
-            }, accent, faded = true)
-            FileCard(Modifier.graphicsLayer {
-                val t = reveal.value
-                rotationZ = 10f * t
-                translationX = 30.dp.toPx() * t
-                translationY = 4.dp.toPx() * t
-                alpha = 0.75f * t.coerceIn(0f, 1f)
-            }, accent, faded = true)
-            FileCard(Modifier.graphicsLayer {
-                val t = reveal.value
-                val scale = 0.92f + 0.08f * t
-                scaleX = scale
-                scaleY = scale
-                translationY = -4.dp.toPx() * t
-            }, accent, faded = false)
-        }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            "Nothing saved yet",
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
+    val p = frost
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FileFan()
+        FrostText("Nothing saved yet", Modifier.padding(top = 18.dp), FrostType.Title.copy(fontSize = 20.sp))
+        FrostText(
             "Every app you extract is kept here, ready to share, move or reinstall.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = p.secondaryLabel,
-            textAlign = TextAlign.Center,
+            Modifier.padding(horizontal = 48.dp).padding(top = 6.dp, bottom = 22.dp),
+            FrostType.Label, p.muted, TextAlign.Center, maxLines = 3,
         )
-        Spacer(Modifier.height(24.dp))
-        PrimaryButton("Browse Apps", onClick = onBrowseApps, height = 46.dp)
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = p.tertiaryLabel, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                "Saving to $location",
-                style = MaterialTheme.typography.labelMedium,
-                color = p.tertiaryLabel,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
+        InkButton("Browse apps", onClick = onBrowseApps, height = 46.dp)
+        Row(Modifier.padding(horizontal = 32.dp).padding(top = 16.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            Glyph(Line.Folder, size = 15.dp, color = p.muted)
+            FrostText("Saving to $location", style = FrostType.Meta, color = p.muted)
         }
     }
 }
 
-/** One card of the fan: an app-file tile and two lines of "text". */
+/** Three files fanned out like cards. The side ones open once, on a spring, when the screen first shows. */
 @Composable
-private fun FileCard(modifier: Modifier, accent: Color, faded: Boolean) {
-    val p = iosColors
-    val shape = RoundedCornerShape(20.dp)
-    Column(
-        modifier
-            .size(width = 92.dp, height = 112.dp)
-            .clip(shape)
-            .background(if (faded) p.tertiaryFill else cellColor())
-            .border(1.dp, p.separator, shape)
-            .padding(14.dp),
-    ) {
-        Box(
-            Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(accent.copy(alpha = if (faded) 0.10f else if (p.dark) 0.20f else 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (!faded) Icon(Icons.Rounded.Android, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+private fun FileFan() {
+    val p = frost
+    val open = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { open.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 260f)) }
+    Box(Modifier.size(width = 200.dp, height = 132.dp), Alignment.Center) {
+        for (side in listOf(-1f, 1f)) {
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        rotationZ = 12f * side * open.value
+                        translationX = 34.dp.toPx() * side * open.value
+                        translationY = 6.dp.toPx() * open.value
+                    }
+                    .size(76.dp, 96.dp)
+                    .frostPanel(p, FrostShapes.Row, 1.2f),
+            )
         }
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.width(54.dp).height(7.dp).clip(CircleShape).background(p.separator))
-        Spacer(Modifier.height(6.dp))
-        Box(Modifier.width(34.dp).height(7.dp).clip(CircleShape).background(p.separator))
+        Box(Modifier.size(76.dp, 96.dp).frostTile(p, FrostShapes.Row), Alignment.Center) { Mark(40.dp) }
     }
 }

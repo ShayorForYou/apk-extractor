@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -23,6 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
@@ -32,12 +34,14 @@ import androidx.compose.ui.unit.sp
 import com.shayor.apkextractor.data.AppInfo
 import com.shayor.apkextractor.ui.components.AppIcon
 import com.shayor.apkextractor.ui.components.IosSheet
+import com.shayor.apkextractor.ui.components.LineIcons
 import com.shayor.apkextractor.ui.components.PrimaryButton
 import com.shayor.apkextractor.ui.components.SecondaryButton
 import com.shayor.apkextractor.ui.components.rememberFileSize
 import com.shayor.apkextractor.ui.components.rememberIosSheetState
 import com.shayor.apkextractor.ui.theme.iosColors
 import kotlinx.coroutines.launch
+
 
 /** How many app icons the header shows before it says "+3". */
 private const val MAX_ICONS = 5
@@ -74,8 +78,6 @@ fun UninstallSheet(
         }
     }
     val single = apps.singleOrNull()
-    val allSaved = apps.all { it.packageName in saved }
-    val size = rememberFileSize(apps.sumOf { it.sizeBytes })
     IosSheet(onDismiss, sheetState) {
         Column(
             Modifier
@@ -95,75 +97,112 @@ fun UninstallSheet(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text(
-                when {
-                    single == null -> "Uninstall ${apps.size} Apps?"
-                    single.isUpdatedSystem -> "Uninstall Updates to ${single.label}?"
+            UninstallQuestion(
+                title = when {
+                    single == null -> "Uninstall ${apps.size} apps?"
+                    single.isUpdatedSystem -> "Uninstall updates to ${single.label}?"
                     else -> "Uninstall ${single.label}?"
                 },
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center,
+                apps = apps,
+                skipped = skipped,
+                allSaved = apps.all { it.packageName in saved },
+                saveLocation = saveLocation,
+                saveFirst = saveFirst,
+                onCancel = { close {} },
+                onUninstall = { first -> close { onUninstall(first) } },
             )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                buildString {
-                    append(
-                        when {
-                            single == null -> "The apps and their data will be removed"
-                            single.isUpdatedSystem -> "It goes back to its factory version, and its data is removed"
-                            else -> "The app and its data will be removed"
-                        },
-                    )
-                    if (single?.isUpdatedSystem != true) append(" · $size")
-                    append(".")
-                    if (skipped > 0) {
-                        append(if (skipped == 1) " 1 system app can't be uninstalled and stays." else " $skipped system apps can't be uninstalled and stay.")
-                    }
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = p.secondaryLabel,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(20.dp))
-            val safe = allSaved || saveFirst
-            // The icon is part of the text, so it stays on the first line and both stay centered when it wraps.
-            Text(
-                buildAnnotatedString {
-                    appendInlineContent(STATUS_ICON, " ")
-                    append(
-                        when {
-                            allSaved && single != null -> "This version is already saved in History"
-                            allSaved -> "These versions are already saved in History"
-                            saveFirst -> "A copy is saved to $saveLocation first"
-                            else -> "No copy is saved first.\nYou can change that in Settings."
-                        },
-                    )
-                },
-                inlineContent = mapOf(
-                    STATUS_ICON to InlineTextContent(Placeholder(24.sp, 18.sp, PlaceholderVerticalAlign.TextCenter)) {
-                        Icon(
-                            if (safe) Icons.Rounded.CheckCircle else Icons.Rounded.Info,
-                            contentDescription = null,
-                            tint = if (safe) p.green else p.orange,
-                            modifier = Modifier.fillMaxHeight().aspectRatio(1f),
-                        )
+        }
+    }
+}
+
+/**
+ * What is about to happen, whether a copy is kept, and the two answers. Shared by [UninstallSheet]
+ * and the app's own details sheet, which turns into this.
+ */
+@Composable
+internal fun UninstallQuestion(
+    title: String,
+    apps: List<AppInfo>,
+    skipped: Int,
+    allSaved: Boolean,
+    saveLocation: String,
+    saveFirst: Boolean,
+    onCancel: () -> Unit,
+    onUninstall: (saveFirst: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val p = iosColors
+    val single = apps.singleOrNull()
+    val size = rememberFileSize(apps.sumOf { it.sizeBytes })
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics {
+                heading()
+                liveRegion = LiveRegionMode.Polite
+            },
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            buildString {
+                append(
+                    when {
+                        single == null -> "The apps and their data will be removed"
+                        single.isUpdatedSystem -> "It goes back to its factory version, and its data is removed"
+                        else -> "The app and its data will be removed"
                     },
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = p.secondaryLabel,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(22.dp))
-            Row {
-                SecondaryButton("Cancel", onClick = { close {} }, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
-                PrimaryButton(
-                    "Uninstall",
-                    onClick = { close { onUninstall(saveFirst && !allSaved) } },
-                    modifier = Modifier.weight(1f),
-                    color = p.red,
                 )
-            }
+                if (single?.isUpdatedSystem != true) append(" · $size")
+                append(".")
+                if (skipped > 0) {
+                    append(if (skipped == 1) " 1 system app can't be uninstalled and stays." else " $skipped system apps can't be uninstalled and stay.")
+                }
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = p.secondaryLabel,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(20.dp))
+        val safe = allSaved || saveFirst
+        // The icon is part of the text, so it stays on the first line and both stay centered when it wraps.
+        Text(
+            buildAnnotatedString {
+                appendInlineContent(STATUS_ICON, " ")
+                append(
+                    when {
+                        allSaved && single != null -> "This version is already saved in History"
+                        allSaved -> "These versions are already saved in History"
+                        saveFirst -> "A copy is saved to $saveLocation first"
+                        else -> "No copy is saved first.\nYou can change that in Settings."
+                    },
+                )
+            },
+            inlineContent = mapOf(
+                STATUS_ICON to InlineTextContent(Placeholder(24.sp, 18.sp, PlaceholderVerticalAlign.TextCenter)) {
+                    Icon(
+                        if (safe) LineIcons.Done else LineIcons.Info,
+                        contentDescription = null,
+                        tint = if (safe) p.good else p.caution,
+                        modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                    )
+                },
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = p.secondaryLabel,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(22.dp))
+        Row {
+            SecondaryButton("Cancel", onClick = onCancel, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
+            PrimaryButton(
+                "Uninstall",
+                onClick = { onUninstall(saveFirst && !allSaved) },
+                modifier = Modifier.weight(1f),
+                color = p.red,
+            )
         }
     }
 }

@@ -53,7 +53,7 @@ enum class SortBy(val label: String) {
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 enum class SplitMode(val label: String, val description: String) {
-    BUNDLE("APKS Bundle", "Keeps the original signature, so it can update the store version. Install it from the Install tab"),
+    BUNDLE("APKS bundle", "Keeps the original signature, so it can update the store version. Install it from the Install tab"),
     MERGE("Single APK", "One file that installs anywhere, re-signed"),
     BASE_ONLY("Base APK only", "For inspection. May not install"),
 }
@@ -78,8 +78,10 @@ data class Settings(
     val sortBy: SortBy = SortBy.NAME,
     val sortAscending: Boolean = true,
     val showTips: Boolean = true,
-    /** Custom accent (ARGB); null = the default "Ink" accent. */
+    /** The chosen accent (ARGB); null = the default blue and gold. */
     val accent: Int? = null,
+    /** The second colour of a two-colour accent, if [accent] is one half of a pair. */
+    val accentSecond: Int? = null,
     /** Look for a new version of APK Extractor when it is opened, at most once a day. */
     val autoUpdateCheck: Boolean = true,
     /** Save a copy of an app before uninstalling it. */

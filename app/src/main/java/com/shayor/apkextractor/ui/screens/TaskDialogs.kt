@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,13 +25,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -54,9 +50,16 @@ import com.shayor.apkextractor.data.ExportStage
 import com.shayor.apkextractor.ui.TaskKind
 import com.shayor.apkextractor.ui.TaskState
 import com.shayor.apkextractor.ui.components.AppIcon
+import com.shayor.apkextractor.ui.components.LineIcons
+import com.shayor.apkextractor.ui.components.RoomLight
 import com.shayor.apkextractor.ui.components.SecondaryButton
+import com.shayor.apkextractor.ui.components.frostBackdrop
+import com.shayor.apkextractor.ui.components.frostPanel
+import com.shayor.apkextractor.ui.theme.FrostShapes
+import com.shayor.apkextractor.ui.theme.frost
 import com.shayor.apkextractor.ui.theme.iosColors
 import kotlinx.coroutines.flow.StateFlow
+
 
 /**
  * Collects the task here, not at the app root: progress ticks ~30 times a second, and reading it
@@ -65,7 +68,7 @@ import kotlinx.coroutines.flow.StateFlow
 @Composable
 fun TaskProgressHost(task: StateFlow<TaskState>, onCancel: () -> Unit) {
     val state by task.collectAsStateWithLifecycle()
-    (state as? TaskState.Running)?.let { TaskProgressDialog(it, onCancel) }
+    (state as? TaskState.Running)?.takeIf { !it.inRow }?.let { TaskProgressDialog(it, onCancel) }
 }
 
 @Composable
@@ -90,11 +93,12 @@ fun TaskProgressDialog(task: TaskState.Running, onCancel: () -> Unit) {
         onDismissRequest = {}, // only the Cancel button stops the task
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
     ) {
-        Surface(
-            shape = RoundedCornerShape(34.dp),
-            color = iosColors.elevatedCell,
-            shadowElevation = 24.dp,
-            modifier = Modifier.fillMaxWidth(),
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(FrostShapes.Panel)
+                .frostBackdrop(frost, RoomLight.Sheet)
+                .frostPanel(frost, FrostShapes.Panel, 0.6f),
         ) {
             Column(
                 Modifier.padding(start = 24.dp, end = 24.dp, top = 32.dp, bottom = 20.dp),
@@ -127,7 +131,7 @@ fun TaskProgressDialog(task: TaskState.Running, onCancel: () -> Unit) {
                     }
                 }
                 val statusColor by animateColorAsState(
-                    if (task.finished) iosColors.green else iosColors.secondaryLabel,
+                    if (task.finished) iosColors.label else iosColors.secondaryLabel,
                     label = "statusColor",
                 )
                 Text(status, style = MaterialTheme.typography.bodyMedium, color = statusColor, maxLines = 1)
@@ -162,7 +166,7 @@ private fun ProgressRing(task: TaskState.Running, progress: State<Float>, indete
                 modifier = Modifier.size(112.dp),
                 strokeWidth = 4.dp,
                 trackColor = iosColors.tertiaryFill,
-                color = colors.primary,
+                color = frost.accentLine,
                 strokeCap = StrokeCap.Round,
             )
         } else {
@@ -171,7 +175,7 @@ private fun ProgressRing(task: TaskState.Running, progress: State<Float>, indete
                 modifier = Modifier.size(112.dp),
                 strokeWidth = 4.dp,
                 trackColor = iosColors.tertiaryFill,
-                color = colors.primary,
+                color = frost.accentLine,
                 strokeCap = StrokeCap.Round,
                 gapSize = 0.dp,
             )
@@ -199,10 +203,10 @@ private fun ProgressRing(task: TaskState.Running, progress: State<Float>, indete
                     .background(iosColors.elevatedCell)
                     .padding(3.dp)
                     .clip(CircleShape)
-                    .background(iosColors.green),
+                    .background(frost.accent),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
+                Icon(LineIcons.Check, contentDescription = null, tint = frost.onAccent, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -215,8 +219,7 @@ private fun Stats(task: TaskState.Running, progress: State<Float>) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(iosColors.tertiaryFill)
+            .frostPanel(frost, FrostShapes.Row, 1.3f)
             .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
@@ -261,8 +264,8 @@ private fun StepTrack(stage: ExportStage) {
             for (i in 1..stage.steps) {
                 val color by animateColorAsState(
                     when {
-                        i < stage.step -> colors.primary
-                        i == stage.step -> colors.primary.copy(alpha = 0.5f)
+                        i < stage.step -> frost.accentLine
+                        i == stage.step -> frost.accentLine.copy(alpha = 0.5f)
                         else -> iosColors.tertiaryFill
                     },
                     label = "step",
