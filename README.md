@@ -4,7 +4,7 @@
   <img src="docs/images/store/feature-graphic.png" width="720" alt="APK Extractor: back up, share and install apps" />
 </p>
 
-Extract, back up, share and install Android apps. Save any installed app as an APK, keep split apps as `.apks` bundles, back apps up automatically when they update, and install `.apk`, `.apks`, `.xapk` and `.apkm` files with the built-in installer. Free and open source, with no ads and no tracking. The internet is only used to update the app itself, and you can turn the automatic check off.
+Extract, back up, share and install Android apps. Save any installed app as an APK, keep split apps as `.apks` bundles, back apps up automatically when they update, and install `.apk`, `.apks`, `.xapk` and `.apkm` files with the built-in installer. Free and [open source](LICENSE), with no ads and no tracking. The internet is only used to update the app itself, and you can turn the automatic check off.
 
 <p align="center">
   <img src="docs/images/store/01-apps.png" width="200" alt="Back up any app: the app list with filter chips" />
@@ -18,6 +18,8 @@ Extract, back up, share and install Android apps. Save any installed app as an A
   <img src="docs/images/store/07-search.png" width="200" alt="Find apps fast: search by name or package from beside the tab bar" />
   <img src="docs/images/store/08-settings.png" width="200" alt="Make it yours: light, dark, pure black and any accent colour" />
 </p>
+
+**[Website and guides](https://shayorforyou.github.io/apk-extractor/)** · **[Download the latest APK](../../releases/latest)**
 
 ## Features
 
@@ -96,4 +98,14 @@ Everything happens on one branch, `main`. Every push to it is tested and built b
 2. Add release notes at `.github/release-notes/v<versionName>.md`.
 3. Push `main`. The workflow builds, signs and publishes the release.
 
-Pushing without a new `versionName` publishes nothing: the signed APK is attached to the workflow run instead. Changes to only `.md` files or `docs/` don't start the workflow.
+Pushing without a new `versionName` publishes nothing: the signed APK is attached to the workflow run instead. Changes to only `.md` files, `docs/` or `LICENSE` don't start the workflow.
+
+### Website
+
+The [website](https://shayorforyou.github.io/apk-extractor/) is plain HTML in [`docs`](docs), served by GitHub Pages. Its styles, icons and images are in [`docs/site`](docs/site).
+
+## License
+
+Copyright 2026 ShayorForYou
+
+Licensed under the [Apache License 2.0](LICENSE). The Outfit font is under the [SIL Open Font License](docs/licenses/Outfit-OFL.txt).

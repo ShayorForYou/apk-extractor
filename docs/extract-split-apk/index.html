@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Extract a Split APK as a Single APK on Android</title>
+<meta name="description" content="Extract a split app from your Android phone as one merged APK or an APKS bundle, without root. Steps, trade-offs and the adb method.">
+<link rel="canonical" href="https://shayorforyou.github.io/apk-extractor/extract-split-apk/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="APK Extractor">
+<meta property="og:title" content="How to Extract a Split APK as a Single APK on Android">
+<meta property="og:description" content="Extract a split app from your Android phone as one merged APK or an APKS bundle, without root. Steps, trade-offs and the adb method.">
+<meta property="og:url" content="https://shayorforyou.github.io/apk-extractor/extract-split-apk/">
+<meta property="og:image" content="https://shayorforyou.github.io/apk-extractor/images/store/feature-graphic.png">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#101722">
+<link rel="icon" href="../site/icon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="../site/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../site/style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to extract a split APK on Android", "description": "Extract a split app from your Android phone as one merged APK or an APKS bundle, without root. Steps, trade-offs and the adb method.", "url": "https://shayorforyou.github.io/apk-extractor/extract-split-apk/", "image": "https://shayorforyou.github.io/apk-extractor/images/store/feature-graphic.png", "author": {"@type": "Person", "name": "ShayorForYou", "url": "https://github.com/ShayorForYou"}}</script>
+</head>
+<body>
+<header><nav class="in" aria-label="Main"><a class="brand" href="../"><img src="../site/icon.svg" width="36" height="36" alt="">APK Extractor</a><a class="opt" href="../#guides">Guides</a><a class="opt" href="../#questions">Questions</a><a href="https://github.com/ShayorForYou/apk-extractor">GitHub</a></nav></header>
+<main>
+<section class="guide band"><div class="in"><h1>How to extract a split APK on Android</h1><p class="lead">Most apps from Google Play arrive in several parts. Copying only the base APK gives you a file that often won’t install or run. Here is how to save all of it.</p></div></section>
+<section class="band steel"><div class="in split rev top"><article class="prose"><h2>Steps</h2><ol><li>Open APK Extractor and tap the app you want. Apps that come in parts are marked <b>Split</b>.</li><li>Under <b>Save as</b>, choose <b>Single APK</b> or <b>APKS bundle</b>.</li><li>Tap <b>Extract APK</b> or <b>Extract APKS</b>.</li><li>Find the file in <b>History</b>, or in Download/APK Extractor.</li></ol><p>To change the format used for every split app, go to <b>Settings</b> and look for <b>Split apps</b>.</p>
+<h2>Which format to choose</h2><div class="tbl"><table><thead><tr><th>Save as</th><th>What you get</th><th>Install with</th></tr></thead><tbody>
+<tr><th>APKS</th><td>The original parts, with their original signature</td><td>The Install tab, or any split installer</td></tr>
+<tr><th>Single APK</th><td>All parts merged into one file, signed again on your phone</td><td>Any phone, like a normal APK</td></tr></tbody></table></div><ul><li><b>Choose APKS for a backup.</b> The original signature is kept, so the copy can later update the Play Store version.</li><li><b>Choose a single APK to share</b> with someone who only has Android’s own installer.</li></ul>
+<h2>Limits of a merged APK</h2><p>Merging changes the signature. You have to uninstall the original app before installing the merged one, which removes its data, and it won’t get Play Store updates. Some apps check their signature and won’t open once merged. Save those as APKS.</p><p>A split app also contains only the parts for your phone, such as its processor type and screen density, so it may not run on a very different device.</p>
+<h2>What is a split APK?</h2><p>Developers upload an app bundle to Google Play, and Play sends each phone a base APK plus the pieces it needs for its processor, screen and language. Downloads get smaller, but the app is no longer a single file.</p>
+<h2>With a computer and adb</h2><p>You can also pull the parts by hand with USB debugging on. Replace the package name with your app’s, and pull every path the first command lists:</p><pre><code>adb shell pm path com.example.app
+adb pull /data/app/.../base.apk
+adb install-multiple base.apk split_config.arm64_v8a.apk</code></pre><h2>Get the app</h2><p>APK Extractor is free and open source, with no ads. It needs Android 7.0 or newer.</p><div class="acts"><a class="btn" href="https://github.com/ShayorForYou/apk-extractor/releases/latest">Download the APK</a></div><h2>More guides</h2><ul><li><a href="../auto-backup-apps/">Back up apps automatically</a></li><li><a href="../install-apks-xapk-apkm/">Install APKS, XAPK and APKM</a></li></ul></article><img class="shot" src="../site/03-app-details.webp" width="600" height="1067" alt="App details showing Save as: Single APK or APKS bundle" loading="lazy"></div></section>
+</main>
+<footer><div class="in"><span>APK Extractor is open source under the <a href="https://github.com/ShayorForYou/apk-extractor/blob/main/LICENSE">Apache 2.0 license</a>.</span><a href="../extract-split-apk/">Extract a split APK</a><a href="../auto-backup-apps/">Back up apps automatically</a><a href="../install-apks-xapk-apkm/">Install APKS, XAPK and APKM</a><a href="https://github.com/ShayorForYou/apk-extractor/issues">Report a problem</a></div></footer>
+</body>
+</html>
