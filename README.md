@@ -21,7 +21,7 @@ Extract, back up, share and install Android apps. Save any installed app as an A
   <img src="docs/images/store/08-settings.png" width="200" alt="Make it yours: light, dark, pure black and any accent colour" />
 </p>
 
-**[Website and guides](https://shayorforyou.github.io/apk-extractor/)** · **[Download the latest APK](../../releases/latest)**
+**[Download the latest APK](../../releases/latest)**
 
 ## Features
 
