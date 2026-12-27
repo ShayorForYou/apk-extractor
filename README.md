@@ -6,6 +6,8 @@
 
 Extract, back up, share and install Android apps. Save any installed app as an APK, keep split apps as `.apks` bundles, back apps up automatically when they update, and install `.apk`, `.apks`, `.xapk` and `.apkm` files with the built-in installer. Free and [open source](LICENSE), with no ads and no tracking. The internet is only used to update the app itself, and you can turn the automatic check off.
 
+**[Website](https://shayorforyou.github.io/apk-extractor/)** · Guides: [extract a split APK](https://shayorforyou.github.io/apk-extractor/extract-split-apk/) · [back up apps automatically](https://shayorforyou.github.io/apk-extractor/auto-backup-apps/) · [install APKS, XAPK and APKM files](https://shayorforyou.github.io/apk-extractor/install-apks-xapk-apkm/)
+
 <p align="center">
   <img src="docs/images/store/01-apps.png" width="200" alt="Back up any app: the app list with filter chips" />
   <img src="docs/images/store/02-details.png" width="200" alt="Split apps, your way: save as one APK or an APKS bundle" />
