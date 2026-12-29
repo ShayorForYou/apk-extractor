@@ -78,34 +78,6 @@ APKS keeps the original signature, so a saved copy can later update the Play Sto
 
 Get the latest APK from [Releases](../../releases). Requires Android 7.0 or newer.
 
-## Building
-
-Open the project in Android Studio, or run `./gradlew assembleDebug`.
-
-### Store assets
-
-Everything for a Play Store listing is in [`docs/images/store`](docs/images/store):
-
-- `01-apps.png` … `08-settings.png`: eight captioned phone screenshots (1080×1920, 9:16), in listing order.
-- `feature-graphic.png`: the feature graphic (1024×500).
-- [`screens/`](docs/images/store/screens): the plain screenshots they were made from (1080×1920, clean status bar), for listings or pages that want them without captions.
-
-The screenshots show well-known public apps on a test device, never personal apps.
-
-Everything happens on one branch, `main`. Every push to it is tested and built by GitHub Actions. When `versionName` in `app/build.gradle.kts` is new, a signed APK is published as a GitHub release. See [`.github/workflows/release.yml`](.github/workflows/release.yml).
-
-### Releasing a new version
-
-1. Bump `versionName` and `versionCode` in `app/build.gradle.kts` (`versionCode` must go up by one each release).
-2. Add release notes at `.github/release-notes/v<versionName>.md`.
-3. Push `main`. The workflow builds, signs and publishes the release.
-
-Pushing without a new `versionName` publishes nothing: the signed APK is attached to the workflow run instead. Changes to only `.md` files, `docs/` or `LICENSE` don't start the workflow.
-
-### Website
-
-The [website](https://shayorforyou.github.io/apk-extractor/) is plain HTML in [`docs`](docs), served by GitHub Pages. Its styles, icons and images are in [`docs/site`](docs/site).
-
 ## License
 
 Copyright 2026 ShayorForYou

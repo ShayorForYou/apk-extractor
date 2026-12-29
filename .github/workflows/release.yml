@@ -108,8 +108,24 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           notes=".github/release-notes/$TAG.md"
-          if [ -f "$notes" ]; then notes_arg=(--notes-file "$notes"); else notes_arg=(--generate-notes); fi
-          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "APK Extractor $TAG" "${notes_arg[@]}"
+          if [ ! -f "$notes" ]; then
+            notes="$RUNNER_TEMP/notes.md"
+            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+              -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" --jq .body > "$notes"
+          fi
+          # The app checks for updates by reading this file from releases/latest/download/latest.json, which has no
+          # API rate limit. The fields are named as in GitHub's API (see AppUpdater.kt). Every release needs it.
+          apk="apk-extractor-$TAG.apk"
+          jq -n --rawfile body "$notes" \
+            --arg tag "$TAG" \
+            --arg name "$apk" \
+            --arg repo "https://github.com/$GITHUB_REPOSITORY" \
+            --arg digest "sha256:$(sha256sum "dist/$apk" | cut -d' ' -f1)" \
+            --argjson size "$(wc -c < "dist/$apk")" \
+            '{tag_name: $tag, html_url: "\($repo)/releases/tag/\($tag)", body: $body, assets: [{name: $name,
+              size: $size, digest: $digest, browser_download_url: "\($repo)/releases/download/\($tag)/\($name)"}]}' \
+            > dist/latest.json
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "APK Extractor $TAG" --notes-file "$notes"
 
       - name: Attach the APK to this run
         if: steps.key.outputs.ready == 'true' && steps.version.outputs.exists == 'true'

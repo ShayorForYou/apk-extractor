@@ -34,8 +34,9 @@ data class AppRelease(
 class UpdateException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
- * Finds and downloads new versions of this app from its GitHub releases. Only the public release feed
- * is read, and nothing about the user or the phone is sent.
+ * Finds and downloads new versions of this app from its GitHub releases. Both the feed (latest.json, see
+ * release.yml) and the APK are release files, so GitHub's API and its rate limit aren't involved. Nothing
+ * about the user or the phone is sent.
  */
 class AppUpdater(private val context: Context) {
 
@@ -64,10 +65,10 @@ class AppUpdater(private val context: Context) {
         }
     }.getOrNull()?.takeIf { isNewer(it.version) }
 
-    /** Asks GitHub for the latest release; null when this app is already up to date. */
+    /** Reads the feed of the latest release; null when this app is already up to date. */
     suspend fun check(): AppRelease? = withContext(Dispatchers.IO) {
         val body = try {
-            connect(BuildConfig.UPDATE_FEED, accept = "application/vnd.github+json") { connection ->
+            connect(BuildConfig.UPDATE_FEED, accept = "application/json") { connection ->
                 // Any answer counts as today's check, so an error isn't retried on every opening.
                 prefs.edit { putLong(K_LAST_CHECK, System.currentTimeMillis()) }
                 if (connection.responseCode != HttpURLConnection.HTTP_OK) throw UpdateException(CANT_CHECK)
