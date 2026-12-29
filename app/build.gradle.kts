@@ -18,9 +18,9 @@ android {
         applicationId = "com.shayor.apkextractor"
         minSdk = 24
         targetSdk = 37
-        versionCode = 10
+        versionCode = 11
 
-        versionName = "3.0.1"
+        versionName = "3.0.2"
 
         // Where the app looks for its own updates: a file attached to every release by release.yml. It is a plain
         // download, unlike api.github.com, which allows only 60 requests an hour per IP address. To try an update without publishing one, point a debug
